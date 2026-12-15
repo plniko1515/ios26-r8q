@@ -1,0 +1,101 @@
+name: userland-r8q
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios26/phone/**"
+      - "ios26/tools/build-turnip-ios.sh"
+      - "ios26/tools/build-m2v-bridge.sh"
+      - ".github/workflows/userland-r8q.yml"
+
+concurrency:
+  group: userland-r8q-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Xcode and Homebrew tools
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$XC" ]; then XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1 || true); fi
+          [ -n "$XC" ] || XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          brew install llvm bison flex ninja pkg-config glslang spirv-tools
+          if [ ! -x /opt/homebrew/opt/llvm/bin/llvm-as ]; then
+            sudo mkdir -p /opt/homebrew/opt/llvm/bin
+            sudo ln -sf "$(brew --prefix llvm)/bin/llvm-as" /opt/homebrew/opt/llvm/bin/llvm-as
+          fi
+
+      - name: Stage ios-cc wrapper from IOS-26-Hot
+        run: |
+          git clone --depth 1 https://github.com/nithinyadavamaraboina-online/IOS-26-Hot.git reference-repos/IOS-26-Hot
+          mkdir -p ios26/work/userland/bin
+          cp reference-repos/IOS-26-Hot/work/userland/bin/ios-cc ios26/work/userland/bin/ios-cc
+          chmod +x ios26/work/userland/bin/ios-cc
+          cat ios26/work/userland/bin/ios-cc
+
+      - name: Build Mesa Turnip (libvulkan_freedreno.dylib) for iOS arm64
+        run: |
+          git clone --depth 1 https://github.com/UniXNU/UniXNU.git reference-repos/UniXNU
+          mkdir -p ios26/work/turnip
+          git init -q ios26/work/turnip/mesa
+          git -C ios26/work/turnip/mesa fetch --depth 1 https://gitlab.freedesktop.org/mesa/mesa.git 85fda3b36405bcaea8bffc64aa4f2651dc90770d || \
+            git -C ios26/work/turnip/mesa fetch --depth 1 https://chromium.googlesource.com/external/gitlab.freedesktop.org/mesa/mesa 85fda3b36405bcaea8bffc64aa4f2651dc90770d
+          git -C ios26/work/turnip/mesa checkout -q FETCH_HEAD
+          python3 - <<'PY'
+          import json, os, subprocess
+          cfg = json.load(open("reference-repos/UniXNU/scripts/data/adreno-compiler-inputs.json"))
+          for rel in cfg["patches"]:
+              p = os.path.abspath("reference-repos/UniXNU/" + rel)
+              r = subprocess.run(["git", "-C", "ios26/work/turnip/mesa", "apply", "--check", p], capture_output=True, text=True)
+              if r.returncode == 0:
+                  subprocess.run(["git", "-C", "ios26/work/turnip/mesa", "apply", p], check=True)
+                  print("Applied:", rel)
+              else:
+                  print("Skipped:", rel)
+          assert os.path.exists("ios26/work/turnip/mesa/src/freedreno/vulkan/tu_knl_darwin.cc"), "tu_knl_darwin.cc missing!"
+          PY
+          for p in ios26/phone/turnip/patches/*.patch; do
+            git -C ios26/work/turnip/mesa apply "$PWD/$p"
+          done
+          python3 -m venv ios26/work/turnip/venv
+          ios26/work/turnip/venv/bin/pip install -q meson mako pyyaml packaging
+          sh ios26/tools/build-turnip-ios.sh ios
+
+      - name: Build metal2vulkan bridge (libnative_metal_bridge.a)
+        run: |
+          rustup toolchain install 1.98.0 --profile minimal --target aarch64-apple-ios
+          git init -q ios26/work/metal2vulkan
+          git -C ios26/work/metal2vulkan fetch --depth 1 https://github.com/steelbrain/metal2vulkan.git 720ef1ce9ae2a2068999a8675717418b9416283e
+          git -C ios26/work/metal2vulkan checkout -q FETCH_HEAD
+          for p in ios26/phone/metal2/bridge/patches/*.patch; do
+            git -C ios26/work/metal2vulkan apply "$PWD/$p"
+          done
+          find ios26/work/metal2vulkan -not -path '*/.git/*' -exec touch -t 202501010000 {} +
+          sh ios26/tools/build-m2v-bridge.sh ios
+
+      - name: Build HotMetal2.bundle
+        run: sh ios26/phone/metal2/build.sh
+
+      - name: Package userland bundle
+        run: |
+          mkdir -p dist-userland/Extensions
+          cp -R ios26/phone/metal2/out/HotMetal2.bundle dist-userland/Extensions/
+          cp ios26/phone/metal2/out/m2vtest dist-userland/ 2>/dev/null || true
+          tar czf ios-userland-r8q.tar.gz -C dist-userland .
+          ls -lh ios-userland-r8q.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r8q-userland
+          path: ios-userland-r8q.tar.gz
