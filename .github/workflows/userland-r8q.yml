@@ -47,10 +47,10 @@ jobs:
       - name: Build Mesa Turnip (libvulkan_freedreno.dylib) for iOS arm64
         run: |
           git clone --depth 1 https://github.com/UniXNU/UniXNU.git reference-repos/UniXNU
-          # Pin UniXNU to the last commit before the NativeAdreno submit-manifest ABI
-          # change (6034a1e, 2026-11-11): this snapshot's NativeAdrenoABI.h and the
-          # SWEET kernel ABI predate it.
-          git -C reference-repos/UniXNU fetch -q --depth 1 origin ca552537f77a376ce43fa4830cebdacab0154b82
+          # Pin UniXNU to the commit matching this snapshot's NativeAdrenoABI.h /
+          # SWEET kernel ABI (before OwnedCoherent/Priority/Note/submit-manifest types
+          # were added to the Mesa patches: b252d39 and later).
+          git -C reference-repos/UniXNU fetch -q --depth 1 origin c7353ea7a0a8867ea3f09ea572d188eb8e27a871
           git -C reference-repos/UniXNU checkout -q FETCH_HEAD
           mkdir -p ios26/work/turnip
           git init -q ios26/work/turnip/mesa
