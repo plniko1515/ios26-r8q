@@ -1,0 +1,71 @@
+name: uefi-r8q
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "uefi/files/Platforms/Samsung/r8qPkg/**"
+      - "uefi/files/Resources/Configs/r8q.toml"
+      - "uefi/mu-silicium.patch"
+      - "uefi/BASE"
+      - ".github/workflows/uefi-r8q.yml"
+
+concurrency:
+  group: uefi-r8q-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git build-essential clang lld nasm llvm python3 python3-venv python3-pip \
+            uuid-dev libssl-dev iasl flex bison bc gcc-aarch64-linux-gnu
+
+      - name: Apply HackiOS port onto Mu-Silicium at BASE
+        run: |
+          git clone https://github.com/Project-Silicium/Mu-Silicium.git Mu-Silicium
+          git -C Mu-Silicium checkout -q "$(cat uefi/BASE)"
+          git -C Mu-Silicium submodule update --init --recursive
+          git -C Mu-Silicium apply --whitespace=nowarn "$PWD/uefi/mu-silicium.patch"
+          cp -r uefi/files/. Mu-Silicium/
+          # scrubbed DTB from this phone (regenerate, it is not committed)
+          python3 tools/dtb-scrub.py device/r8q.dtb.raw
+          cp device/r8q.dtb.raw Mu-Silicium/Resources/DTBs/r8q.dtb
+
+      - name: nasm without Mono (system nasm in place of mu_nasm extdep)
+        run: |
+          D=Mu-Silicium/Mu_Basecore/BaseTools/Bin/mu_nasm_extdep
+          mkdir -p $D/Linux-x86-64
+          echo 'version: 20016.1.1' > $D/extdep_state.yaml
+          ln -sf /usr/bin/nasm /usr/bin/ndisasm $D/Linux-x86-64/
+          ls -la $D/Linux-x86-64/
+
+      - name: Build UEFI for r8q
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install -r Mu-Silicium/pip-requirements.txt
+          cd Mu-Silicium
+          source ../venv/bin/activate
+          python3 build_uefi.py -d r8q -r RELEASE
+
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out
+          find Mu-Silicium/Build -name 'SILICIUM_UEFI.fd' -exec cp {} out/ \; 2>/dev/null || true
+          find Mu-Silicium -maxdepth 2 -name '*.fd' | head
+          ls -la out || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r8q-uefi
+          path: out/
+          if-no-files-found: warn

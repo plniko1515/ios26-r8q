@@ -9,7 +9,7 @@
 set -e
 cd "$(dirname "$(readlink -f "$0")")"
 MU=../Mu-Silicium
-PORTS="Xiaomi/redwood Samsung/y2q Samsung/z3q"
+PORTS="Xiaomi/redwood Samsung/y2q Samsung/z3q Samsung/r8q"
 git -C $MU rev-parse HEAD > BASE
 git -C $MU diff -- BootShim Silicon > mu-silicium.patch
 rm -rf files
