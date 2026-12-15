@@ -60,15 +60,15 @@ jobs:
           start = s.index('patches() {')
           end = s.index('\n}\n', start) + 3
           overlay_patch = '''patches() {
-    running "🩹 Applying r8q iOS26 kernel source overlay"
-    cd "${WORK_DIR}/xnu"
-    python3 "${GITHUB_WORKSPACE}/ios26/tools/apply-kernel-overlay.py" \\
-        --xnu "${WORK_DIR}/xnu" --apply
-    python3 "${GITHUB_WORKSPACE}/ios26/tools/gen-z3q-gpu-firmware.py" \\
-        "${GITHUB_WORKSPACE}/private/fw" --xnu "${WORK_DIR}/xnu"
-    cd "${WORK_DIR}"
-}
-'''
+          running "Applying r8q iOS26 kernel source overlay"
+          cd "${WORK_DIR}/xnu"
+          python3 "${GITHUB_WORKSPACE}/ios26/tools/apply-kernel-overlay.py" \\
+              --xnu "${WORK_DIR}/xnu" --apply
+          python3 "${GITHUB_WORKSPACE}/ios26/tools/gen-z3q-gpu-firmware.py" \\
+              "${GITHUB_WORKSPACE}/private/fw" --xnu "${WORK_DIR}/xnu"
+          cd "${WORK_DIR}"
+          }
+          '''
           s = s[:start] + overlay_patch + s[end:]
           p.write_text(s)
           print("patched dxb/build.sh")
