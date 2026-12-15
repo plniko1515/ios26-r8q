@@ -1,0 +1,202 @@
+name: rootfs-r8q
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/rootfs-r8q.yml"
+      - "ios26/profiles/**"
+
+concurrency:
+  group: rootfs-r8q-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools (ipsw for .aea decrypt) + IOS-26-Hot scripts
+        run: |
+          brew install blacktop/tap/ipsw
+          ipsw version | head -2
+          git clone --depth 1 https://github.com/nithinyadavamaraboina-online/IOS-26-Hot.git hot
+          git -C hot rev-parse HEAD
+
+      - name: Download iOS 26.5.2 IPSW (iPhone12,3)
+        run: |
+          mkdir -p work/ipsw
+          curl -L --retry 3 -o work/ipsw/restore.ipsw \
+            'https://updates.cdn-apple.com/2026SpringFCS/fullrestores/140-25381/6ABE5EEB-511D-4DF4-AB43-FE86D0A7718A/iPhone12,3,iPhone12,5_26.5.2_23F84_Restore.ipsw'
+          ls -lh work/ipsw/restore.ipsw
+          python3 - <<'PY'
+          import hashlib
+          h=hashlib.sha256()
+          with open('work/ipsw/restore.ipsw','rb') as f:
+              for chunk in iter(lambda: f.read(1<<20), b''):
+                  h.update(chunk)
+          print('sha256', h.hexdigest())
+          assert h.hexdigest()=='49714db41d2e590e7b1fda55c090a53af5fc9d3293352449e879a664f8c0602b', 'IPSW sha256 mismatch'
+          PY
+          cd work/ipsw
+          unzip -q restore.ipsw 'BuildManifest.plist' '*.dmg' '*.dmg.aea'
+          ls -lh
+
+      - name: Decrypt .aea images and identify volumes
+        run: |
+          cd work/ipsw
+          python3 - <<'PY'
+          import plistlib, os
+          bm = plistlib.load(open('BuildManifest.plist','rb'))
+          ident = bm['BuildIdentities'][0]['Manifest']
+          for key in ('OS','Cryptex1,SystemOS','Cryptex1,AppOS'):
+              print(key, ident[key]['Info']['Path'])
+          PY
+          for f in *.dmg.aea; do ipsw fw aea "$f" -o .; done
+          ls -lh *.dmg
+
+      - name: Build 28G HFSX root image
+        run: |
+          set -euo pipefail
+          cd work/ipsw
+          OS=$(python3 -c "
+          import plistlib
+          bm=plistlib.load(open('BuildManifest.plist','rb'))
+          print(bm['BuildIdentities'][0]['Manifest']['OS']['Info']['Path'])")
+          SYSOS=$(python3 -c "
+          import plistlib
+          bm=plistlib.load(open('BuildManifest.plist','rb'))
+          print(bm['BuildIdentities'][0]['Manifest']['Cryptex1,SystemOS']['Info']['Path'])")
+          APPOS=$(python3 -c "
+          import plistlib
+          bm=plistlib.load(open('BuildManifest.plist','rb'))
+          print(bm['BuildIdentities'][0]['Manifest']['Cryptex1,AppOS']['Info']['Path'])" )
+          OS=${OS%.aea}; SYSOS=${SYSOS%.aea}
+          echo "OS=$OS SYSOS=$SYSOS APPOS=$APPOS"
+          mount_vol() {
+            # attach read-only, print mountpoint that contains the given marker
+            local img=$1 marker=$2
+            hdiutil attach -nobrowse -readonly "$img" >/dev/null
+            for v in /Volumes/*; do
+              [ -d "$v/$marker" ] && { echo "$v"; return 0; }
+            done
+            echo "no volume with marker $marker for $img" >&2; ls /Volumes >&2; return 1
+          }
+          OSVOL=$(mount_vol "$OS" "System/Library")
+          echo "OSVOL=$OSVOL"
+          SYSVOL=$(mount_vol "$SYSOS" "System/Library/Caches/com.apple.dyld")
+          echo "SYSVOL=$SYSVOL"
+          APPVOL=$(mount_vol "$APPOS" "System")
+          echo "APPVOL=$APPVOL"
+
+          IMG=$PWD/../../ios26-root-r8q.dmg
+          hdiutil create -size 28g -fs 'Case-sensitive Journaled HFS+' -volname iOSRoot -type SPARSE -ov "$IMG"
+          ROOTVOL=$(mount_vol "$IMG" ".")
+          # mount_vol with marker "." returns first volume; find ours by name instead:
+          ROOTVOL=$(ls -d /Volumes/iOSRoot)
+          echo "ROOTVOL=$ROOTVOL"
+
+          copy_tree() { echo "copy $1 -> $2"; sudo mkdir -p "$2"; sudo rsync -aH "$1/" "$2/"; }
+          copy_tree "$OSVOL" "$ROOTVOL"
+          copy_tree "$SYSVOL" "$ROOTVOL/private/preboot/Cryptexes/OS"
+          copy_tree "$APPVOL" "$ROOTVOL/private/preboot/Cryptexes/App"
+
+          # dyld shared cache hard links at ignition level 1 (as in mkiosroot.sh)
+          dsc=private/preboot/Cryptexes/OS/System/Library/Caches/com.apple.dyld
+          sudo mkdir -p "$ROOTVOL/System/Library/Caches/com.apple.dyld"
+          for f in "$ROOTVOL/$dsc"/*; do sudo ln "$f" "$ROOTVOL/System/Library/Caches/com.apple.dyld/${f##*/}"; done
+
+          # cryptex-only files hard-linked to root paths (as in mkiosroot.sh)
+          for c in OS App; do
+            (cd "$ROOTVOL/private/preboot/Cryptexes/$c" && sudo find . ! -type d ! -path './System/Library/Caches/com.apple.dyld/*') |
+            while IFS= read -r f; do
+              f=${f#./}
+              if ! sudo test -e "$ROOTVOL/$f" && ! sudo test -L "$ROOTVOL/$f"; then
+                sudo mkdir -p "$ROOTVOL/$(dirname "$f")"
+                src="$ROOTVOL/private/preboot/Cryptexes/$c/$f"
+                if sudo test -L "$src"; then sudo cp -P "$src" "$ROOTVOL/$f"; else sudo ln "$src" "$ROOTVOL/$f"; fi
+              fi
+            done
+          done
+
+          # logd stores + system keybag (as in mkiosroot.sh)
+          db="$ROOTVOL/private/var/db"
+          sudo install -d -o 272 -g 272 -m 0751 "$db/diagnostics"
+          sudo install -d -o 272 -g 272 -m 0755 "$db/uuidtext" "$db/diagnostics/timesync"
+          for d in diagnostics uuidtext diagnostics/timesync; do sudo install -o 272 -g 272 -m 0644 /dev/null "$db/$d/.migrated"; done
+          sudo install -d -m 0700 -o 0 -g 0 "$ROOTVOL/private/var/keybags"
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+            '<plist version="1.0"><dict><key>KeyBagKeys</key><data>U1dFRVQ=</data></dict></plist>' |
+            sudo install -m 0600 -o 0 -g 0 /dev/stdin "$ROOTVOL/private/var/keybags/systembag.kb"
+          sudo mkdir -p "$ROOTVOL/System/Cryptexes"
+          for c in OS App; do
+            if ! sudo test -e "$ROOTVOL/System/Cryptexes/$c" && ! sudo test -L "$ROOTVOL/System/Cryptexes/$c"; then
+              sudo ln -s "../../private/preboot/Cryptexes/$c" "$ROOTVOL/System/Cryptexes/$c"
+            fi
+          done
+          echo "$ROOTVOL" > /tmp/rootvol.txt
+          df -h "$ROOTVOL"
+
+      - name: de-PAC arm64e + iOS 26 tweaks
+        run: |
+          set -euo pipefail
+          ROOTVOL=$(cat /tmp/rootvol.txt)
+          sudo python3 hot/tools/de-pac-arm64e.py --root "$ROOTVOL"
+          sudo python3 hot/tools/sweet-root-tweaks.py "$ROOTVOL"
+
+      - name: Install HotMetal2 bundle + profiles
+        run: |
+          set -euo pipefail
+          ROOTVOL=$(cat /tmp/rootvol.txt)
+          # latest successful r8q-userland artifact via API
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok = os.environ['GH_TOKEN']
+          def req(url, out=None):
+              r = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept':'application/vnd.github+json'})
+              if out:
+                  urllib.request.urlretrieve(url, out) if False else None
+                  with urllib.request.urlopen(r) as resp, open(out,'wb') as f:
+                      f.write(resp.read())
+              else:
+                  with urllib.request.urlopen(r) as resp:
+                      return json.load(resp)
+          runs = req('https://api.github.com/repos/plniko1515/ios26-r8q/actions/runs?workflow_id=userland-r8q.yml&status=success&per_page=1')
+          run = runs['workflow_runs'][0]
+          arts = req(f"https://api.github.com/repos/plniko1515/ios26-r8q/actions/runs/{run['id']}/artifacts")
+          art = [a for a in arts['artifacts'] if a['name']=='r8q-userland'][0]
+          req(f"https://api.github.com/repos/plniko1515/ios26-r8q/actions/artifacts/{art['id']}/zip", 'userland.zip')
+          print('downloaded userland artifact zip')
+          PY
+          mkdir -p userland-x && cd userland-x && unzip -q ../userland.zip && tar xzf ios-userland-r8q.tar.gz
+          sudo mkdir -p "$ROOTVOL/System/Library/Extensions"
+          sudo cp -a Extensions/HotMetal2.bundle "$ROOTVOL/System/Library/Extensions/"
+          sudo install -d -m 0755 "$ROOTVOL/private/var/local"
+          sudo cp -a ../../ios26/profiles/mtl2-* "$ROOTVOL/private/var/local/" 2>/dev/null || echo "no mtl2 profiles"
+          ls -la "$ROOTVOL/System/Library/Extensions/HotMetal2.bundle"
+
+      - name: Detach, compress, upload
+        run: |
+          set -euo pipefail
+          ROOTVOL=$(cat /tmp/rootvol.txt)
+          hdiutil detach "$ROOTVOL" || true
+          hdiutil detach "$ROOTVOL" 2>/dev/null || true
+          for v in /Volumes/*; do hdiutil detach "$v" >/dev/null 2>&1 || true; done
+          ls -lh ios26-root-r8q.dmg
+          gzip -1 -k ios26-root-r8q.dmg
+          ls -lh ios26-root-r8q.dmg.gz
+          shasum -a 256 ios26-root-r8q.dmg.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r8q-rootfs
+          path: ios26-root-r8q.dmg.gz
+          if-no-files-found: error
