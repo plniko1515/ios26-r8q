@@ -97,7 +97,7 @@ jobs:
           echo "APPVOL=$APPVOL"
 
           IMG=$PWD/../../ios26-root-r8q.dmg
-          hdiutil create -size 28g -fs 'Case-sensitive Journaled HFS+' -volname iOSRoot -type SPARSE -ov "$IMG"
+          hdiutil create -size 28g -fs 'Case-sensitive Journaled HFS+' -volname iOSRoot -ov "$IMG"
           ROOTVOL=$(mount_vol "$IMG" ".")
           # mount_vol with marker "." returns first volume; find ours by name instead:
           ROOTVOL=$(ls -d /Volumes/iOSRoot)
