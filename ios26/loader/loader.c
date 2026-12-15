@@ -3273,7 +3273,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	if (modern_abi && pi.overlay_size) dt_prop(&w, "sweet-overlay", pi.overlay, pi.overlay_size);
 	dt_prop(&w, "random-seed", seed, seed_size);
 	dt_prop_u64(&w, "dram-base", modern_abi ? 0x80000000ULL : phys_base);
-	dt_prop_u64(&w, "dram-size", modern_abi ? 0x300000000ULL : win_size);
+	dt_prop_u64(&w, "dram-size", modern_abi ? (PLAT == &platform_r8q ? 0x180000000ULL : 0x300000000ULL) : win_size); /* r8q test unit: 6 GiB (MemTotal 5774552 kB) */
 	dt_prop_u32(&w, "debug-enabled", 1);
 	/* what MobileGestalt answers "main screen scale" from: 3 device pixels per point */
 	dt_prop_u32(&w, "display-scale", 3);
