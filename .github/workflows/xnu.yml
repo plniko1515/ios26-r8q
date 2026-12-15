@@ -69,6 +69,7 @@ jobs:
               --xnu "${WORK_DIR}/xnu" --apply
           python3 "${GITHUB_WORKSPACE}/ios26/tools/gen-z3q-gpu-firmware.py" \\
               "${GITHUB_WORKSPACE}/private/fw" --xnu "${WORK_DIR}/xnu"
+          chmod +x "${WORK_DIR}/xnu/bsd/sys/make_symbol_aliasing.sh"
           cd "${WORK_DIR}"
           }
           '''
