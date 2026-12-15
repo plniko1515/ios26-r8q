@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +47,6 @@ jobs:
           PY
           cd work/ipsw
           unzip -q restore.ipsw 'BuildManifest.plist' '*.dmg' '*.dmg.aea'
-          rm -f restore.ipsw
           ls -lh
 
       - name: Decrypt .aea images and identify volumes
@@ -62,8 +61,6 @@ jobs:
           PY
           for f in *.dmg.aea; do ipsw fw aea "$f" -o .; done
           ls -lh *.dmg
-          rm -f *.dmg.aea 094-54865-112.dmg 094-54872-112.dmg
-          df -h . | tail -1
 
       - name: Build 28G HFSX root image
         run: |
@@ -98,12 +95,11 @@ jobs:
           echo "SYSVOL=$SYSVOL"
           APPVOL=$(mount_vol "$APPOS" "System")
           echo "APPVOL=$APPVOL"
-          rm -f "$OS" "$SYSOS" "$APPOS"
-          df -h . | tail -1
 
-          IMG=$PWD/../../ios26-root-r8q.sparseimage
-          hdiutil create -size 20g -fs 'Case-sensitive Journaled HFS+' -volname iOSRoot -type SPARSE -ov "$IMG"
-          hdiutil attach -nobrowse "$IMG" >/dev/null
+          IMG=$PWD/../../ios26-root-r8q.dmg
+          hdiutil create -size 28g -fs 'Case-sensitive Journaled HFS+' -volname iOSRoot -ov "$IMG"
+          ROOTVOL=$(mount_vol "$IMG" ".")
+          # mount_vol with marker "." returns first volume; find ours by name instead:
           ROOTVOL=$(ls -d /Volumes/iOSRoot)
           echo "ROOTVOL=$ROOTVOL"
 
@@ -196,12 +192,13 @@ jobs:
           hdiutil detach "$ROOTVOL" || true
           hdiutil detach "$ROOTVOL" 2>/dev/null || true
           for v in /Volumes/*; do hdiutil detach "$v" >/dev/null 2>&1 || true; done
-          ls -lh ios26-root-r8q.sparseimage
-          du -sh ios26-root-r8q.sparseimage
-          shasum -a 256 ios26-root-r8q.sparseimage
+          ls -lh ios26-root-r8q.dmg
+          gzip -1 -k ios26-root-r8q.dmg
+          ls -lh ios26-root-r8q.dmg.gz
+          shasum -a 256 ios26-root-r8q.dmg.gz
 
       - uses: actions/upload-artifact@v4
         with:
           name: r8q-rootfs
-          path: ios26-root-r8q.sparseimage
+          path: ios26-root-r8q.dmg.gz
           if-no-files-found: error
