@@ -153,6 +153,8 @@ jobs:
           sudo python3 hot/tools/sweet-root-tweaks.py "$ROOTVOL"
 
       - name: Install HotMetal2 bundle + profiles
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           ROOTVOL=$(cat /tmp/rootvol.txt)
