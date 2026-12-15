@@ -17,6 +17,6 @@ PY
 cp "$REPO/xnuloader/identity.h" "$OUT/identity.h"
 CLANG=${CLANG:-clang}
 LLD_LINK=${LLD_LINK:-lld-link}
-"$CLANG" -target aarch64-unknown-windows -ffreestanding -fshort-wchar -mno-red-zone -O1 -Wall -DLOADER_TARGET_Z3Q -I"$OUT" -I"$ROOT/loader" -c "$ROOT/loader/loader.c" -o "$OUT/loader.obj"
+"$CLANG" -target aarch64-unknown-windows -ffreestanding -fshort-wchar -mno-red-zone -O1 -Wall -DLOADER_TARGET_R8Q -I"$OUT" -I"$ROOT/loader" -c "$ROOT/loader/loader.c" -o "$OUT/loader.obj"
 "$LLD_LINK" /subsystem:efi_application /entry:efi_main /nodefaultlib /base:0xA1000000 "/out:$OUT/loader.efi" "$OUT/loader.obj"
 echo "$OUT/loader.efi"

@@ -613,9 +613,28 @@ static const struct platform platform_z3q = {
  * device adds its description here (common/new-device.sh writes a starting point, docs/PORTING.md says
  * where each value comes from); a display that matches none is QEMU's ramfb.
  */
+/*
+ * Galaxy S20 FE 5G (SM-G781B/r8q, SM8250). Same GIC, peripheral window,
+ * cont_splash_region and UFS host as y2q/z3q. Keep .name = Z3Q_NAME ("y2q"):
+ * the kernel's z3q_gpu_board()/redwood_platform_is("y2q") gates depend on it.
+ * The darwin partition is carved from the end of userdata (30 GiB planned).
+ */
+static const struct platform platform_r8q = {
+	.name = Z3Q_NAME,
+	.io_base = 0x00400000, .io_size = 0x3FC00000,
+	.gic_dist = 0x17A00000, .gic_redist = 0x17A60000, .uart = 0, .log_other_cpu = 1,
+	.cores = 8, .core_shift = 8,
+	.small_cores = 0x0f,
+	.fb_base = 0x9C000000,
+	.darwin_first = 23354368ULL, .darwin_last = 31218682ULL,
+	.darwin_unique = { 0xd4c3a2b1, 0xf6e5, 0x7b4a, { 0x8c, 0x9d, 0x0e, 0x1f, 0x2a, 0x3b, 0x4c, 0x5d } },
+};
+
 static const struct platform *const platforms[] = {
 	&platform_redwood,
-#ifdef LOADER_TARGET_Z3Q
+#if defined(LOADER_TARGET_R8Q)
+	&platform_r8q,
+#elif defined(LOADER_TARGET_Z3Q)
 	&platform_z3q,
 #else
 	&platform_y2q,
@@ -3044,10 +3063,11 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 		hc_requested |= starts_with(c, "ufs_native=") && (c == pi.cmdline || c[-1] == ' ') && c[11] >= '1' &&
 		    c[11] <= '9';
 	}
-	if (block_root_rw_requested && block_write_requested && PLAT == &platform_z3q &&
+	if (block_root_rw_requested && block_write_requested &&
+	    (PLAT == &platform_z3q || PLAT == &platform_r8q) &&
 	    kernel_virt_base == 0xFFFFFE0004000000ULL) {
 		block_write_first = 0;
-		block_write_end = (28ULL << 30) / 4096;
+		block_write_end = 7340032ULL;
 	}
 	if (battery_requested) {
 		charger_start();
@@ -3109,7 +3129,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	/* Carve from the tail of the window ALREADY claimed as EfiLoaderData.
 	 * XNU never manages or maps these pages; UEFI cannot reallocate them. */
 	uint64_t gpu_pool[2] = { 0, 0 }, managed_size = win_size;
-	if (modern_abi && PLAT == &platform_z3q && pi.cmdline) {
+	if (modern_abi && (PLAT == &platform_z3q || PLAT == &platform_r8q) && pi.cmdline) {
 		for (const char *c = pi.cmdline; *c; c++) {
 			if ((c == pi.cmdline || c[-1] == ' ') && starts_with(c, "z3q_gpu=1") && (c[9] == 0 || c[9] == ' ')) {
 				gpu_pool[1] = 0x30000000ULL;

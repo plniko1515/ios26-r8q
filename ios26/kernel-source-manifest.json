@@ -48,7 +48,7 @@
     "bsd/dev/sweet_spmi.c": "18adde3c8b3e3b5957001e0673cf1293315f2156ae109e9b2dcd20c09c54f302",
     "bsd/dev/sweet_spmi.h": "1a661f53b5e574cb292d292ec05405715a5b965f8c9a537dbbe4c5550ae64452",
     "bsd/dev/sweet_touch.c": "45aa129aea60f672db821704b1020e4e27ffa731d18ba3bd7bbd85971a03e0ea",
-    "bsd/dev/sweet_ufs.c": "4381245f95a28a34877d16ea669c13af0e5f56b0a39abed859a076b2e7b941c5",
+    "bsd/dev/sweet_ufs.c": "9a5552bf8a8565e9a421ecb3a447364a334b4436ab14986729523efd6e0210ed",
     "bsd/dev/sweet_usb.c": "a0fc859faed039b86e8bfd767981a5ba02dde528d05de79e0a77e9e62b755033",
     "bsd/dev/z3q_a6_adapter.h": "658135f1d3e588397111cc797656f329556160f9cf384910504888dfc5984803",
     "bsd/dev/z3q_adreno.c": "1995592bef3ec05bb8cc4dc9d745e9d1a67d25d335abf89a36b31a66d9c1f97f",
@@ -353,7 +353,7 @@
     "pexpert/arm/pe_serial.c": "8df52758c70a92d172e3f3217165f9a81fd32a7b677c300d48c59036e472282b",
     "pexpert/pexpert/arm/protos.h": "93cdd1e3fdb8980b4705eaf812ec0afd9958af391ad29eebaf4ad49a94c9fa14",
     "pexpert/pexpert/arm64/Makefile": "5ef7ea4957ea64befdf0d2ec5fdbf9378a2d47e9928f18436c21af3e6d939a49",
-    "pexpert/pexpert/arm64/SWEET.h": "2ae9ef769d9936493ea5972ef28149d612549d2b01d320bf04664df52e4fc20c",
+    "pexpert/pexpert/arm64/SWEET.h": "721b933f2afaa8d858b73fd23ebafd8b66edb21c0d0493416b60cc3dfead2117",
     "pexpert/pexpert/arm64/apple_arm64_cpu.h": "ba45f9afe62809140607af96697b4baf075e777814c9da1934db471b9d32b45f",
     "pexpert/pexpert/arm64/board_config.h": "80c981503ad969bf131d192e3c81dba9e32c4f4b1d5b17d80ade1b16cd5126f7"
   },

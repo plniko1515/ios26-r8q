@@ -60,9 +60,9 @@
  */
 #define SWEET_EARLY_FB_PA         0x9c000000
 #define SWEET_EARLY_FB_BLOCK_PA   0x9c000000
-#define SWEET_EARLY_FB_WIDTH      1440
-#define SWEET_EARLY_FB_HEIGHT     3200
-#define SWEET_EARLY_FB_STRIDE     5760
+#define SWEET_EARLY_FB_WIDTH      1080
+#define SWEET_EARLY_FB_HEIGHT     2400
+#define SWEET_EARLY_FB_STRIDE     4320
 
 #define GIC_SPURIOUS_IRQ          1023    // IRQ no. for GIC spurious interrupt
 

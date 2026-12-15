@@ -625,10 +625,10 @@ z3q_proxy_init(uint64_t pa)
     for (uint32_t i = 0; i < z3q_mailbox->parts; i++) {
         volatile struct loader_block_part *p = &z3q_mailbox->part[i];
         if (memcmp((const void *)p->name, "darwin\0", 7) == 0 && p->block_size == UFS_BLOCK &&
-            !(p->flags & 1) && p->unit == 0 && p->start_lba == 28904448ULL &&
-            p->blocks == 33554427ULL) { z3q_part = i; found = true; break; }
+            !(p->flags & 1) && p->unit == 0 && p->start_lba == 23354368ULL &&
+            p->blocks == 7864315ULL) { z3q_part = i; found = true; break; }
     }
-    if (!found) { printf("Z3Q UFS: expected S20 darwin partition not offered\n"); return ENXIO; }
+    if (!found) { printf("R8Q UFS: expected S20 FE darwin partition not offered\n"); return ENXIO; }
     uint64_t buffer_pa = z3q_mailbox->buffer_pa;
     offset = buffer_pa & 0x3fff;
     span = (offset + z3q_mailbox->buffer_size + 0x3fff) & ~0x3fffULL;
@@ -642,7 +642,7 @@ z3q_proxy_init(uint64_t pa)
     uint32_t rw = 0;
     PE_parse_boot_argn("ufsrw", &rw, sizeof(rw));
     su.writable = rw == 1 && z3q_mailbox->write_part_plus_one == z3q_part + 1 &&
-        z3q_mailbox->write_first == 0 && z3q_mailbox->write_reserved == (28ULL << 30) / UFS_BLOCK;
+        z3q_mailbox->write_first == 0 && z3q_mailbox->write_reserved == 7340032ULL;
     su.proxy = true;
     z3q_seq = z3q_mailbox->answer.answered;
     su.bmajor = bdevsw_add(-1, &sweet_ufs_bdevsw);

@@ -1,0 +1,131 @@
+name: xnu-r8q
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_config:
+        description: RELEASE / DEVELOPMENT / DEBUG
+        default: DEVELOPMENT
+      keep_going:
+        description: make -k (collect all compile errors in one run)
+        default: "true"
+  push:
+    branches: [main]
+    paths:
+      - "ios26/kernel-overlay/**"
+      - "ios26/kernel-source-manifest.json"
+      - "ios26/tools/**"
+      - ".github/workflows/xnu.yml"
+
+concurrency:
+  group: xnu-r8q-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DXB_REPO: https://github.com/blacktop/darwin-xnu-build
+  DXB_SHA: bd88697145b2d8008bbed951fef99795308262f0
+  MACOS_VERSION: "26.5"
+  KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
+  MACHINE_CONFIG: SWEET
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch and adapt darwin-xnu-build
+        run: |
+          git init -q dxb
+          git -C dxb fetch -q --depth 1 "$DXB_REPO" "$DXB_SHA"
+          git -C dxb checkout -q FETCH_HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("dxb/build.sh")
+          s = p.read_text()
+          # 1. KDKROOT preset (the SWEET kernel links no closed KDK archives)
+          s, n = __import__('re').subn(
+              r"KDKROOT='(/Library/Developer/KDKs/[^']+)'",
+              r'KDKROOT="${KDKROOT:-\1}"', s)
+          assert n > 0, "KDKROOT override failed"
+          # 2. libfirehose_kernel: SWEET is plain arm64, not arm64e
+          old = 'ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"'
+          new = 'ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"'
+          assert old in s, "libfirehose ARCHS not found"
+          s = s.replace(old, new, 1)
+          # 3. Replace dxb's own patch application with the r8q source overlay.
+          #    The overlay already carries all dxb build fixes (MakeInc.*,
+          #    make_symbol_aliasing.sh, Libsyscall.xcconfig, CoreEntitlements V2).
+          start = s.index('patches() {')
+          end = s.index('\n}\n', start) + 3
+          overlay_patch = '''patches() {
+    running "🩹 Applying r8q iOS26 kernel source overlay"
+    cd "${WORK_DIR}/xnu"
+    python3 "${GITHUB_WORKSPACE}/ios26/tools/apply-kernel-overlay.py" \\
+        --xnu "${WORK_DIR}/xnu" --apply
+    python3 "${GITHUB_WORKSPACE}/ios26/tools/gen-z3q-gpu-firmware.py" \\
+        "${GITHUB_WORKSPACE}/private/fw" --xnu "${WORK_DIR}/xnu"
+    cd "${WORK_DIR}"
+}
+'''
+          s = s[:start] + overlay_patch + s[end:]
+          p.write_text(s)
+          print("patched dxb/build.sh")
+          PY
+          grep -n 'r8q iOS26 kernel source overlay' dxb/build.sh
+
+      - name: Deps
+        run: |
+          for pkg in jq gum bash cmake ninja; do
+            command -v "$pkg" >/dev/null 2>&1 || brew install "$pkg"
+          done
+          if ! command -v xcodes >/dev/null 2>&1; then
+            printf '#!/bin/sh\nexit 0\n' | sudo tee "$(brew --prefix)/bin/xcodes" >/dev/null
+            sudo chmod +x "$(brew --prefix)/bin/xcodes"
+          fi
+          mkdir -p "$PWD/fake-kdk"
+          (cd dxb && KDKROOT="$PWD/../fake-kdk" bash "$GITHUB_WORKSPACE/ios26/tools/stage-coreentitlements.sh")
+          echo "KDKROOT=$PWD/fake-kdk" >> "$GITHUB_ENV"
+          sw_vers
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$XC" ]; then XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1 || true); fi
+          [ -n "$XC" ] || XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun --find iig
+
+      - name: Build
+        working-directory: dxb
+        env:
+          MAKEFLAGS: ${{ inputs.keep_going == 'false' && '' || '-k' }}
+          MEMORY_SIZE_OVERRIDE: "8589934592"
+          PHYS_CPU_OVERRIDE: "4"
+          LOGICAL_CPU_OVERRIDE: "4"
+          KERNEL_PARALLELISM_OVERRIDE: "1"
+        run: bash build.sh
+
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out out-debug
+          for f in dxb/fakeroot/System/Library/Kernels/kernel.development.* \
+                   dxb/fakeroot/System/Library/Kernels/kernel.release.* \
+                   dxb/build/xnu.obj/kernel.development.sweet; do
+            [ -e "$f" ] || continue
+            b=$(basename "$f")
+            case "$b" in
+              *.dSYM|*.link|*.unstripped) cp -R "$f" "out-debug/$b" ;;
+              *) [ -f "$f" ] && cp "$f" "out/$b" ;;
+            esac
+          done
+          (cd out && shasum -a 256 kernel.* > SHA256SUMS) 2>/dev/null || true
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r8q-kernel
+          path: out/
+          if-no-files-found: warn
