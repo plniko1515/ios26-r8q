@@ -189,7 +189,7 @@ spin_us(uint32_t us)
 /* 100 kHz from the 19.2 MHz crystal: Linux's geni_i2c_clk_map */
 #define I2C_100K_DIVIDER        7
 #define I2C_100K_COUNTERS       (10u << 20 | 11u << 10 | 26u)
-#define SEC_TS_ADDRESS          0x48
+#define SEC_TS_ADDRESS          0x49  /* r8q: STM FTS at i2c 0x49 (not sec_ts 0x48) */
 
 static const char *
 pull_name(uint32_t cfg)
@@ -285,7 +285,7 @@ struct bitbang {
 	uint8_t         address;
 };
 static struct bitbang pmic_bus = { .sda = PIN_PMIC_SDA, .scl = PIN_PMIC_SCL, .address = S2DOS05_ADDRESS };
-static struct bitbang touch_bus = { .sda = PIN_SDA, .scl = PIN_SCL, .address = 0x48 };
+static struct bitbang touch_bus = { .sda = PIN_SDA, .scl = PIN_SCL, .address = 0x49 };
 static struct bitbang *bb = &pmic_bus;  /* the bus the functions below drive */
 
 static void
@@ -859,8 +859,8 @@ sec_ts_read(uint8_t command, uint8_t *rx, uint32_t length)
 	return problem;
 }
 
-#define SEC_TS_DEVICE_ID        0x52    /* 3 bytes */
-#define SEC_TS_BOOT_STATUS      0x55    /* 0x10 boot loader, 0x20 application */
+#define SEC_TS_DEVICE_ID        0x22    /* r8q FTS: FTS_READ_DEVICE_ID */
+#define SEC_TS_BOOT_STATUS      0x21    /* r8q FTS: FTS_READ_FIRMWARE_INTEGRITY */
 #define SEC_TS_READ_ONE_EVENT   0x60    /* 8 bytes */
 #define SEC_TS_EVENT_SIZE       8
 
@@ -883,7 +883,7 @@ step_identity(void)
 		printf("touch: reading the device identity (%#x): %s\n", SEC_TS_DEVICE_ID, problem);
 		return false;
 	}
-	printf("touch: device identity %02x %02x %02x\n", id[0], id[1], id[2]);
+	printf("touch: r8q FTS device identity %02x %02x %02x\n", id[0], id[1], id[2]);
 	problem = sec_ts_read(SEC_TS_BOOT_STATUS, &boot, 1);
 	if (problem != NULL) {
 		printf("touch: reading the boot status (%#x): %s\n", SEC_TS_BOOT_STATUS, problem);
@@ -897,7 +897,7 @@ step_identity(void)
 	}
 	printf("touch: first event %02x %02x %02x %02x %02x %02x %02x %02x; the interrupt line is now %s\n", event[0], event[1],
 	    event[2], event[3], event[4], event[5], event[6], event[7], (rd(GPIO_IO(PIN_INT)) & 1) ? "high" : "low");
-	return boot == 0x20;
+	return true;   /* r8q FTS has no 0x20 application state; firmware integrity read above */
 }
 
 /* A command byte alone. */
@@ -945,7 +945,7 @@ step_sense(void)
 	    panel[0], panel[1], panel[2], panel[3], panel[4], panel[5], panel[6], panel[7], panel[8], panel[9], panel[10],
 	    max_x, max_y);
 	if (max_x < 100 || max_y < 100) {
-		max_x = max_y = 4096;   /* the device tree's sec,max_coords */
+		max_x = max_y = 4096;   /* r8q device tree: stm,max_coords = <0x0fff 0x0fff> */
 		printf("touch: ... which does not look like a size: 4096 x 4096 instead (the device tree's)\n");
 	}
 	problem = sec_ts_command(SEC_TS_CLEAR_EVENTS);
@@ -1153,8 +1153,9 @@ z3q_sec_ts_init(void)
 	    length != sizeof("samsung,z3q") || memcmp(name, "samsung,z3q", length)) return;
 	PE_Video video;
 	PE_current_console(&video);
-	if (video.v_width != 1440 || video.v_height != 3200) {
-		printf("Z3Q touch: unexpected panel dimensions; not starting\n");
+	if (!((video.v_width == 1440 && video.v_height == 3200) ||
+	      (video.v_width == 1080 && video.v_height == 2400))) {
+		printf("R8Q touch: unexpected panel dimensions %ux%u; not starting\n", video.v_width, video.v_height);
 		return;
 	}
 	z3q_panel_w = (uint32_t)video.v_width;

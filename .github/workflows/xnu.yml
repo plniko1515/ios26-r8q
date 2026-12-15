@@ -5,10 +5,13 @@ on:
     inputs:
       kernel_config:
         description: RELEASE / DEVELOPMENT / DEBUG
+        type: choice
+        options: [DEVELOPMENT, RELEASE, DEBUG]
         default: DEVELOPMENT
       keep_going:
         description: make -k (collect all compile errors in one run)
-        default: "true"
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths:
