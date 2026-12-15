@@ -10,6 +10,19 @@ The `ios26/` tree is a source snapshot against Apple open-source XNU
 The root-level `common/build.sh` is the old **iOS 16** path and must not be
 used for this port.
 
+## Current state (device-tested)
+
+- **UEFI (Mu-Silicium r8qPkg) boots** on the phone (Project Silicium logo).
+- **XNULOADER + XNU 26.5 kernel boot**: 7 cores up, GPT parsed, `darwin`
+  partition found at LBA 23354368..31218682, GPU pool carved. The kernel
+  reaches `mount(2)` and fails with *unknown Volume Signature* / *cannot
+  mount root* — expected while `darwin` is still empty.
+- Boot image must be header v1 with the DTB appended *and* a `loader.efi`
+  entry inside the XNUP payload; without the loader entry the firmware
+  falls back to its diagnostic logger and cold-resets in a loop.
+- Note: Windows mounts the phone's UFS as it enumerates USB, which made
+  TWRP appear to reboot-loop; the phone itself was fine.
+
 ## What is already done
 
 - Full source tree imported, checksum manifest validated on an LF checkout.
@@ -28,21 +41,13 @@ used for this port.
 
 ## Remaining work (ordered)
 
-1. **XNU kernel** — get the first macOS CI build green; fix any overlay
-   compile errors against `xnu-12377.121.6`.
-2. **Partition** — shrink `/data` f2fs by 30 GiB while in Android with root,
-   write the new GPT (both copies) with the carved `darwin` entry, verify.
-   The planned values are currently compiled into the loader and
-   `sweet_ufs.c`; they must match the carved GPT exactly.
-3. **Userland image** — download the iOS 26.5.2 IPSW (9.9 GB), build the
-   case-sensitive HFS+ root image with `de-pac-arm64e` and the HotMetal2
-   bundle, and stream it to `darwin` from TWRP.
-4. **Boot** — build `loader.efi` (needs the D421AP ADT from the IPSW), wrap
-   it in a Samsung BOOT image with the r8q DTB and the UEFI/shim from this
-   phone's `xbl`, then boot from TWRP and inspect the serial log.
-5. **Touch** — finish the STM FTS bring-up (SE13/SE5 bus, PM8150 LDO power),
-   validate with `touch_steps=1..7 touch_log=1`.
-6. **Audio / 3D** — speaker/ADSP and Metal fidelity after a stable boot.
+1. **Rootfs** — `.github/workflows/rootfs-r8q.yml` builds the 28 GiB HFSX
+   image on a macOS runner (native APFS/HFSX); stream `gzip -dc | dd` into
+   `darwin` from TWRP (no local 28 GiB file needed). **← current blocker**
+2. **Boot to SpringBoard** — with rootfs in place, verify lock/home screen.
+3. **Touch** — finish the STM FTS bring-up (SE13 bus @ 0xa94000, PM8150 LDO
+   power, IRQ GPIO 101), validate with `touch_steps=1..7 touch_log=1`.
+4. **Audio / 3D** — speaker/ADSP and Metal fidelity after a stable boot.
 
 ## Warning
 
