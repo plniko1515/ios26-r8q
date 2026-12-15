@@ -103,8 +103,7 @@ jobs:
 
           IMG=$PWD/../../ios26-root-r8q.sparseimage
           hdiutil create -size 20g -fs 'Case-sensitive Journaled HFS+' -volname iOSRoot -type SPARSE -ov "$IMG"
-          ROOTVOL=$(mount_vol "$IMG" ".")
-          # mount_vol with marker "." returns first volume; find ours by name instead:
+          hdiutil attach -nobrowse "$IMG" >/dev/null
           ROOTVOL=$(ls -d /Volumes/iOSRoot)
           echo "ROOTVOL=$ROOTVOL"
 
