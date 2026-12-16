@@ -185,15 +185,20 @@ jobs:
         run: |
           set -euo pipefail
           ROOTVOL=$(cat /tmp/rootvol.txt)
+          sync
+          # extract only the HFSX partition (raw volume) and gzip it: this is
+          # what gets dd'ed to the darwin partition (kernel mounts at offset 0)
+          DEV=$(mount | grep "$ROOTVOL" | awk '{print $1}')
+          echo "partition device: $DEV"
+          DEV=${DEV/\/dev\/disk/\/dev\/rdisk}
+          sudo dd if="$DEV" bs=4m 2>/dev/null | gzip -1 > ios26-root-r8q.hfsx.img.gz
+          ls -lh ios26-root-r8q.hfsx.img.gz
+          shasum -a 256 ios26-root-r8q.hfsx.img.gz
           hdiutil detach "$ROOTVOL" || true
-          hdiutil detach "$ROOTVOL" 2>/dev/null || true
           for v in /Volumes/*; do hdiutil detach "$v" >/dev/null 2>&1 || true; done
-          ls -lh ios26-root-r8q.sparseimage
-          du -sh ios26-root-r8q.sparseimage
-          shasum -a 256 ios26-root-r8q.sparseimage
 
       - uses: actions/upload-artifact@v4
         with:
           name: r8q-rootfs
-          path: ios26-root-r8q.sparseimage
+          path: ios26-root-r8q.hfsx.img.gz
           if-no-files-found: error
