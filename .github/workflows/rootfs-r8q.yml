@@ -162,26 +162,18 @@ jobs:
         run: |
           set -euo pipefail
           ROOTVOL=$(cat /tmp/rootvol.txt)
-          # latest successful r8q-userland artifact via API
-          python3 - <<'PY'
-          import json, os, urllib.request
-          tok = os.environ['GH_TOKEN']
-          def req(url, out=None):
-              r = urllib.request.Request(url, headers={'Authorization': f'Bearer {tok}', 'Accept':'application/vnd.github+json'})
-              if out:
-                  urllib.request.urlretrieve(url, out) if False else None
-                  with urllib.request.urlopen(r) as resp, open(out,'wb') as f:
-                      f.write(resp.read())
-              else:
-                  with urllib.request.urlopen(r) as resp:
-                      return json.load(resp)
-          runs = req('https://api.github.com/repos/plniko1515/ios26-r8q/actions/workflows/userland-r8q.yml/runs?status=success&per_page=1')
-          run = runs['workflow_runs'][0]
-          arts = req(f"https://api.github.com/repos/plniko1515/ios26-r8q/actions/runs/{run['id']}/artifacts")
-          art = [a for a in arts['artifacts'] if a['name']=='r8q-userland'][0]
-          req(f"https://api.github.com/repos/plniko1515/ios26-r8q/actions/artifacts/{art['id']}/zip", 'userland.zip')
-          print('downloaded userland artifact zip')
-          PY
+          # latest successful r8q-userland artifact via API (curl handles the signed redirect)
+          AUTH="Authorization: Bearer $GH_TOKEN"
+          RUN_ID=$(curl -s -H "$AUTH" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/plniko1515/ios26-r8q/actions/workflows/userland-r8q.yml/runs?status=success&per_page=1" |
+            python3 -c "import sys,json; print(json.load(sys.stdin)['workflow_runs'][0]['id'])")
+          ART_ID=$(curl -s -H "$AUTH" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/plniko1515/ios26-r8q/actions/runs/$RUN_ID/artifacts" |
+            python3 -c "import sys,json; d=json.load(sys.stdin); print([a['id'] for a in d['artifacts'] if a['name']=='r8q-userland'][0])")
+          echo "userland run=$RUN_ID artifact=$ART_ID"
+          curl -sL -H "$AUTH" -o userland.zip \
+            "https://api.github.com/repos/plniko1515/ios26-r8q/actions/artifacts/$ART_ID/zip"
+          ls -lh userland.zip
           mkdir -p userland-x && cd userland-x && unzip -q ../userland.zip && tar xzf ios-userland-r8q.tar.gz
           sudo mkdir -p "$ROOTVOL/System/Library/Extensions"
           sudo cp -a Extensions/HotMetal2.bundle "$ROOTVOL/System/Library/Extensions/"
