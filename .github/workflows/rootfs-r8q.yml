@@ -138,8 +138,8 @@ jobs:
           sudo install -d -m 0700 -o 0 -g 0 "$ROOTVOL/private/var/keybags"
           printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
             '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
-            '<plist version="1.0"><dict><key>KeyBagKeys</key><data>U1dFRVQ=</data></dict></plist>' |
-            sudo install -m 0600 -o 0 -g 0 /dev/stdin "$ROOTVOL/private/var/keybags/systembag.kb"
+            '<plist version="1.0"><dict><key>KeyBagKeys</key><data>U1dFRVQ=</data></dict></plist>' > /tmp/systembag.kb
+          sudo install -m 0600 -o 0 -g 0 /tmp/systembag.kb "$ROOTVOL/private/var/keybags/systembag.kb"
           sudo mkdir -p "$ROOTVOL/System/Cryptexes"
           for c in OS App; do
             if ! sudo test -e "$ROOTVOL/System/Cryptexes/$c" && ! sudo test -L "$ROOTVOL/System/Cryptexes/$c"; then
