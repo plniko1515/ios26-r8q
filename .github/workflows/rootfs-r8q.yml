@@ -175,7 +175,7 @@ jobs:
               else:
                   with urllib.request.urlopen(r) as resp:
                       return json.load(resp)
-          runs = req('https://api.github.com/repos/plniko1515/ios26-r8q/actions/runs?workflow_id=userland-r8q.yml&status=success&per_page=1')
+          runs = req('https://api.github.com/repos/plniko1515/ios26-r8q/actions/workflows/userland-r8q.yml/runs?status=success&per_page=1')
           run = runs['workflow_runs'][0]
           arts = req(f"https://api.github.com/repos/plniko1515/ios26-r8q/actions/runs/{run['id']}/artifacts")
           art = [a for a in arts['artifacts'] if a['name']=='r8q-userland'][0]
