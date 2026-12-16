@@ -102,7 +102,7 @@ jobs:
           df -h . | tail -1
 
           IMG=$PWD/../../ios26-root-r8q.sparseimage
-          hdiutil create -size 12g -fs 'Case-sensitive Journaled HFS+' -volname iOSRoot -type SPARSE -ov "$IMG"
+          hdiutil create -size 18g -fs 'Case-sensitive Journaled HFS+' -volname iOSRoot -type SPARSE -ov "$IMG"
           hdiutil attach -nobrowse "$IMG" >/dev/null
           ROOTVOL=$(ls -d /Volumes/iOSRoot)
           echo "ROOTVOL=$ROOTVOL"
