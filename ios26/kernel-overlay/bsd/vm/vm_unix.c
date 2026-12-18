@@ -1658,6 +1658,7 @@ root_check:
 				error));
 			goto done;
 		}
+#if !defined(ARM64_BOARD_CONFIG_SWEET)
 		if (va.va_uid != 0) {
 			SHARED_REGION_TRACE_ERROR(
 				("shared_region: %p [%d(%s)] map(%p:'%s'): "
@@ -1669,6 +1670,7 @@ root_check:
 			error = EPERM;
 			goto done;
 		}
+#endif /* !ARM64_BOARD_CONFIG_SWEET */
 
 #if XNU_TARGET_OS_OSX && defined(__arm64__)
 after_root_check:
