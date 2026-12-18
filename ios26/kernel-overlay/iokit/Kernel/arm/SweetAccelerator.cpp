@@ -948,6 +948,7 @@ SweetAcceleratorUserClient::v2Method(uint32_t method, const void *in, uint32_t i
 		/* what bsd/dev/sweet_a6xx.c's hw_init programs: GMEM 1 MB at 0x100000, UBWC 3 (hbb 15, lvl 2+3 swizzle) */
 		rp->chip_id = z3q_gpu_board() ? 0x06050002 : 0x06040001;
 		rp->gmem_bytes = z3q_gpu_board() ? 0x120000 : 0x100000;
+		PE_parse_boot_argn("sweetgmem", &rp->gmem_bytes, sizeof(rp->gmem_bytes)); /* probe */
 		rp->gmem_base = 0x100000;
 		rp->uche_trap_base = 0x1fffffffff000ULL;
 		rp->va_start = fWinBase;

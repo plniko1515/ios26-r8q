@@ -212,7 +212,7 @@
     "iokit/Kernel/arm/MiniIONetworkStack.cpp": "91abe58bb50f4d9b1c966d0ab368b7035e3ab58ab6fbd4f4a0a609fc5adaf94f",
     "iokit/Kernel/arm/RedwoodWLAN.cpp": "6e01e191986552bc20b7f4d25ef5af6f01d3d250f40d5e3357770c8a071fe991",
     "iokit/Kernel/arm/SweetAMFI.cpp": "3ac0be6ec2cf68114ce29baa3191289dfc806a738b0ffd882bbeaa21f7d9a51d",
-    "iokit/Kernel/arm/SweetAccelerator.cpp": "5bc5e521a740f1367f111ffbe3918e7c35977c9e55e508388cb7cf75092bfcae",
+    "iokit/Kernel/arm/SweetAccelerator.cpp": "570562a9d20554dfb0ba552be219ed89052a33ce2205256d4569c061010538d4",
     "iokit/Kernel/arm/SweetBattery.cpp": "a84baeaa4cb98cf2b2900a603edac41a052d4cc5c878d113c2b67db5bbed2db5",
     "iokit/Kernel/arm/SweetCPU.cpp": "3f57a93b00c5c62ae706d29a76f630bfe3158c598ca6c3ad99f639a73c3f35c4",
     "iokit/Kernel/arm/SweetDisplayMask.h": "4f3927edcea58d44b6d82d2293c63c90ce4c708712835e76503ac9baac7562df",
