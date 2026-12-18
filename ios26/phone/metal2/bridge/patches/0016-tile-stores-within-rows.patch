@@ -2,7 +2,7 @@ diff --git a/crates/metal2vulkan-runtime/src/linear_plan.rs b/crates/metal2vulka
 index fdb8233..acf8ae7 100644
 --- a/crates/metal2vulkan-runtime/src/linear_plan.rs
 +++ b/crates/metal2vulkan-runtime/src/linear_plan.rs
-@@ -766,6 +766,26 @@ pub(super) fn only_reads(usage: TextureUsage) -> bool {
+@@ -766,6 +766,29 @@ pub(super) fn only_reads(usage: TextureUsage) -> bool {
      )
  }
  
@@ -14,6 +14,11 @@ index fdb8233..acf8ae7 100644
 +pub(super) fn tile_store_fits(layout: &BufferLayout, width: u64, buffer_length: u64) -> bool {
 +    const TILE: (u64, u64) = (16, 4);
 +    if layout.slices != 1 || width == 0 || !layout.row_bytes.is_multiple_of(width) {
++        return false;
++    }
++    // r8q: padded rows (row_pitch > row_bytes) showed horizontal bands from tile
++    // stores; alias writes only when rows are exact and let the texture shadow.
++    if layout.row_pitch != layout.row_bytes {
 +        return false;
 +    }
 +    let block_row = width.next_multiple_of(TILE.0) * (layout.row_bytes / width);
