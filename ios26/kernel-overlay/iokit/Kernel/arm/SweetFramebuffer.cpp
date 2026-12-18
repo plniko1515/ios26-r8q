@@ -261,13 +261,13 @@ AppleCLCD::start(IOService *provider)
 	int gpu = 0;
 	PE_parse_boot_argn("sweetgpu", &gpu, sizeof(gpu));
 	uint32_t mapRowBytes = gpu && fRowBytes < SWEET_FB_GPU_ROWBYTES ? SWEET_FB_GPU_ROWBYTES : fRowBytes;
- fScanout = sweet_surface_create_physical(fPhys, fWidth, fHeight, fRowBytes, SWEET_FB_FORMAT_BGRA);
+ fScanout = sweet_surface_create_physical(fPhys, fWidth, fHeight, mapRowBytes, SWEET_FB_FORMAT_BGRA);
  fPixels = fScanout != NULL ? fScanout->kernelAddress() : 0;
  uint32_t staging = 1;
  PE_parse_boot_argn("z3q_fb_staging", &staging, sizeof(staging));
  fStaging = z3q_gpu_board() && staging;
  fSurface = fStaging ? sweet_surface_create_buffer(fWidth, fHeight,
-     fRowBytes, SWEET_FB_FORMAT_BGRA) : fScanout;
+     (fRowBytes + 255u) & ~255u, SWEET_FB_FORMAT_BGRA) : fScanout;
  if (fStaging) IOLog("Z3Q FB: default target is offscreen; live scanout kept private\n");
 	fWorkLoop = IOWorkLoop::workLoop();
 	if (fLock == NULL || fPresentLock == NULL || fClients == NULL || fPixels == 0 || fSurface == NULL || fWorkLoop == NULL) {
@@ -644,8 +644,8 @@ AppleCLCD::presentGPU(const uint8_t *rec)
 	}
 	if (!fGPU) {
 		IOLockLock(fLock);
-		/* r8q: the panel scans 1080*4 = 4320 B rows; do not round to 4352. */
-		sweet_gpu_panel_stride(fRowBytes);
+		sweet_gpu_panel_stride(SWEET_FB_GPU_ROWBYTES);
+		fRowBytes = SWEET_FB_GPU_ROWBYTES;
 		bzero((void *)fPixels, (size_t)fRowBytes * fHeight);
 		fGPU = true;
 		IOLockUnlock(fLock);
