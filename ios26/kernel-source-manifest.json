@@ -217,7 +217,7 @@
     "iokit/Kernel/arm/SweetCPU.cpp": "3f57a93b00c5c62ae706d29a76f630bfe3158c598ca6c3ad99f639a73c3f35c4",
     "iokit/Kernel/arm/SweetDisplayMask.h": "4f3927edcea58d44b6d82d2293c63c90ce4c708712835e76503ac9baac7562df",
     "iokit/Kernel/arm/SweetEntitlements.cpp": "59ff9f774d7228dc0ad0b13bb1350dbeaf2627e8180f362c388433733a77fe51",
-    "iokit/Kernel/arm/SweetFramebuffer.cpp": "a4c46ea4b4e0d88198e775dec1d86c560890151af31f39e6d39ee2c5f6c9d53a",
+    "iokit/Kernel/arm/SweetFramebuffer.cpp": "465e3e0968530ed8fd25b8fdeaab344a44fe0b6dafe496350351576cdd383686",
     "iokit/Kernel/arm/SweetGPUABI.h": "32660b1bba14dbe5602c53345808af61fc35fb4c3f7c18bbdaeba3d420cbcbf9",
     "iokit/Kernel/arm/SweetKeyStore.cpp": "1fbf8e650225ecb471d044f021be225ef32deed0ded2776fae1b5824343dafb3",
     "iokit/Kernel/arm/SweetPlatformExpert.cpp": "399ed301b4fa6f099ae9fc9831fb4dde751c11a4c27ef6c3bd7a2365918dcf6f",

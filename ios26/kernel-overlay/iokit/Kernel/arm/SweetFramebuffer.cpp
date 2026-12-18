@@ -47,6 +47,7 @@ int sweet_gpu_wait_scanout(void);
 bool z3q_gpu_board(void);
 int sweet_gpu_surface_slot(uint64_t key);
 int sweet_gpu_map_surface(uint64_t key, const uint64_t *pages, uint32_t npages, uint32_t page_size);
+void flush_dcache64(addr64_t addr, unsigned count, int phys);
 int sweet_gpu_present(int slot, uintptr_t kva, uint32_t offset, uint32_t w, uint32_t h, uint32_t pitch,
 	uint32_t fb_pitch, uint32_t corner_radius, uint32_t *out_dx, uint32_t *out_dy,
 	uint32_t *out_dw, uint32_t *out_dh);
@@ -795,6 +796,13 @@ AppleCLCD::present(const uint8_t *rec)
 			src = 0;
 		}
 		if (src != 0 && bpe == 4) {
+			/* r8q: the GPU wrote this surface; drop the CPU's stale lines first. */
+			uint32_t dcf = 1;
+			PE_parse_boot_argn("z3q_fb_dcache", &dcf, sizeof(dcf));
+			if (z3q_gpu_board() && dcf) {
+				flush_dcache64((addr64_t)src,
+				    (unsigned)((uint64_t)s->offset + (uint64_t)s->bytesPerRow * (sy + h)), FALSE);
+			}
 			for (int32_t y = 0; y < h; y++) {
 				copyRow((uint32_t)dx, (uint32_t)(dy + y),
 				    (const uint32_t *)(src + s->offset + (uint64_t)(sy + y) * s->bytesPerRow + (uint64_t)sx * 4),
