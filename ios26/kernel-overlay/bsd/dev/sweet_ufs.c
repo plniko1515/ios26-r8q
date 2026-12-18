@@ -642,7 +642,7 @@ z3q_proxy_init(uint64_t pa)
     uint32_t rw = 0;
     PE_parse_boot_argn("ufsrw", &rw, sizeof(rw));
     su.writable = rw == 1 && z3q_mailbox->write_part_plus_one == z3q_part + 1 &&
-        z3q_mailbox->write_first == 0 && z3q_mailbox->write_reserved == 7340032ULL;
+        z3q_mailbox->write_first == 0 && z3q_mailbox->write_reserved == 7864320ULL;
     su.proxy = true;
     z3q_seq = z3q_mailbox->answer.answered;
     su.bmajor = bdevsw_add(-1, &sweet_ufs_bdevsw);
@@ -653,6 +653,7 @@ z3q_proxy_init(uint64_t pa)
     devfs_make_node(su.bdev, DEVFS_BLOCK, UID_ROOT, GID_OPERATOR, 0440, "ufsroot0");
     devfs_make_node(makedev(su.cmajor, 0), DEVFS_CHAR, UID_ROOT, GID_OPERATOR, 0440, "rufsroot0");
     su.ready = true;
+    sweet_log_start();
     z3q_live_start();
     z3q_gpu_start();
     sweet_gpu_init();

@@ -3067,7 +3067,7 @@ run_kernel(int have_checkpoint, uint64_t checkpoint)
 	    (PLAT == &platform_z3q || PLAT == &platform_r8q) &&
 	    kernel_virt_base == 0xFFFFFE0004000000ULL) {
 		block_write_first = 0;
-		block_write_end = 7340032ULL;
+		block_write_end = 7864320ULL;
 	}
 	if (battery_requested) {
 		charger_start();

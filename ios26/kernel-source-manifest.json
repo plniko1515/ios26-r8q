@@ -48,7 +48,7 @@
     "bsd/dev/sweet_spmi.c": "18adde3c8b3e3b5957001e0673cf1293315f2156ae109e9b2dcd20c09c54f302",
     "bsd/dev/sweet_spmi.h": "1a661f53b5e574cb292d292ec05405715a5b965f8c9a537dbbe4c5550ae64452",
     "bsd/dev/sweet_touch.c": "45aa129aea60f672db821704b1020e4e27ffa731d18ba3bd7bbd85971a03e0ea",
-    "bsd/dev/sweet_ufs.c": "0a9d6e6694932dc4e1c8b9c416cf355b9cfc603ddac18a64e0fe876cfde66a6d",
+    "bsd/dev/sweet_ufs.c": "3f8c1c07f6600f67b6fb3307d404e9814c62932971238a1ba096f233305e01d0",
     "bsd/dev/sweet_usb.c": "a0fc859faed039b86e8bfd767981a5ba02dde528d05de79e0a77e9e62b755033",
     "bsd/dev/z3q_a6_adapter.h": "658135f1d3e588397111cc797656f329556160f9cf384910504888dfc5984803",
     "bsd/dev/z3q_adreno.c": "1995592bef3ec05bb8cc4dc9d745e9d1a67d25d335abf89a36b31a66d9c1f97f",
