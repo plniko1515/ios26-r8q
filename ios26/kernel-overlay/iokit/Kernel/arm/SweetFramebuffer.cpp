@@ -261,7 +261,7 @@ AppleCLCD::start(IOService *provider)
 	int gpu = 0;
 	PE_parse_boot_argn("sweetgpu", &gpu, sizeof(gpu));
 	uint32_t mapRowBytes = gpu && fRowBytes < SWEET_FB_GPU_ROWBYTES ? SWEET_FB_GPU_ROWBYTES : fRowBytes;
- fScanout = sweet_surface_create_physical(fPhys, fWidth, fHeight, mapRowBytes, SWEET_FB_FORMAT_BGRA);
+ fScanout = sweet_surface_create_physical(fPhys, fWidth, fHeight, fRowBytes, SWEET_FB_FORMAT_BGRA); /* r8q: panel 4320B rows */
  fPixels = fScanout != NULL ? fScanout->kernelAddress() : 0;
  uint32_t staging = 1;
  PE_parse_boot_argn("z3q_fb_staging", &staging, sizeof(staging));
@@ -644,9 +644,11 @@ AppleCLCD::presentGPU(const uint8_t *rec)
 	}
 	if (!fGPU) {
 		IOLockLock(fLock);
-		sweet_gpu_panel_stride(SWEET_FB_GPU_ROWBYTES);
-		fRowBytes = SWEET_FB_GPU_ROWBYTES;
-		bzero((void *)fPixels, (size_t)fRowBytes * fHeight);
+		if (!z3q_gpu_board()) { /* r8q: keep 4320B panel stride for the CPU scanout copy */
+			sweet_gpu_panel_stride(SWEET_FB_GPU_ROWBYTES);
+			fRowBytes = SWEET_FB_GPU_ROWBYTES;
+			bzero((void *)fPixels, (size_t)fRowBytes * fHeight);
+		}
 		fGPU = true;
 		IOLockUnlock(fLock);
 		IOLog("SWEET FB: frames now scaled to fit by the GPU (panel stride %u)\n", fRowBytes);

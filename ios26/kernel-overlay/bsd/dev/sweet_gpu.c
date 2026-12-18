@@ -494,8 +494,7 @@ gpu_recover_locked(const char *why)
 void
 sweet_gpu_panel_stride(uint32_t stride)
 {
-	/* r8q: the panel starts at 4320B rows from ABL; the 2D engine writes
-	 * 4352B rows, so the panel must be retuned or every line is skewed. */
+	if (z3q_gpu_board()) return; /* Keep S20 panel timing/stride untouched. */
 	a6_wr(SSPP_VIG(0) + SSPP_YSTRIDE0, stride);
 	a6_wr(SSPP_VIG(1) + SSPP_YSTRIDE0, stride);
 	a6_wr(CTL0_FLUSH, 0x3);
