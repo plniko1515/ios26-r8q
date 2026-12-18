@@ -803,6 +803,24 @@ AppleCLCD::present(const uint8_t *rec)
 				flush_dcache64((addr64_t)src,
 				    (unsigned)((uint64_t)s->offset + (uint64_t)s->bytesPerRow * (sy + h)), FALSE);
 			}
+			/* one-shot row dump: checksum per 30th row reveals repetition period */
+			static uint32_t dumped;
+			if (z3q_gpu_board() && dumped < 2) {
+				dumped++;
+				IOLog("SWEET DUMP %u: bpr %u off %u w %d h %d panelbpr %u\n",
+				    dumped, s->bytesPerRow, s->offset, w, h, fRowBytes);
+				for (uint32_t ry = 0; ry < 2400; ry += 30) {
+					const uint8_t *row = (const uint8_t *)(src + s->offset) +
+					    (uint64_t)ry * s->bytesPerRow;
+					uint32_t fnv = 2166136261u;
+					for (uint32_t i = 0; i < s->bytesPerRow; i++) {
+						fnv = (fnv ^ row[i]) * 16777619u;
+					}
+					const uint32_t *px = (const uint32_t *)row;
+					IOLog("SWEET ROW %u: %08x %08x %08x %08x cs %08x\n",
+					    ry, px[0], px[1], px[2], px[3], fnv);
+				}
+			}
 			for (int32_t y = 0; y < h; y++) {
 				copyRow((uint32_t)dx, (uint32_t)(dy + y),
 				    (const uint32_t *)(src + s->offset + (uint64_t)(sy + y) * s->bytesPerRow + (uint64_t)sx * 4),
