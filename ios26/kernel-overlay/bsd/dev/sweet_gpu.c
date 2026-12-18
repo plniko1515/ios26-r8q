@@ -285,11 +285,13 @@ sweet_gpu_init(void)
 	uint32_t on = 0;
 	PE_parse_boot_argn("sweetgpu", &on, sizeof(on));
 	gpu_enabled_arg = (on != 0);
-	if (!on) {
-		return;
-	}
+	/* The shared GPU pool feeds Turnip/Metal (SweetAccelerator) whether or not
+	 * the legacy A640 driver below is enabled: configure it first. */
 	if (z3q_gpu_board() && !z3q_gpool_setup()) {
 		a6_log("z3q: no valid loader-reserved GPU pool; GPU API disabled\n");
+		return;
+	}
+	if (!on) {
 		return;
 	}
 	vm_offset_t va = 0;
