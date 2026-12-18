@@ -625,7 +625,7 @@ z3q_proxy_init(uint64_t pa)
     for (uint32_t i = 0; i < z3q_mailbox->parts; i++) {
         volatile struct loader_block_part *p = &z3q_mailbox->part[i];
         if (memcmp((const void *)p->name, "darwin\0", 7) == 0 && p->block_size == UFS_BLOCK &&
-            !(p->flags & 1) && p->unit == 0 && p->start_lba == 23354368ULL &&
+            !(p->flags & 1) && p->unit == 0 && p->start_lba == 7681280ULL &&
             p->blocks == 7864315ULL) { z3q_part = i; found = true; break; }
     }
     if (!found) { printf("R8Q UFS: expected S20 FE darwin partition not offered\n"); return ENXIO; }

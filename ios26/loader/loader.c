@@ -626,8 +626,8 @@ static const struct platform platform_r8q = {
 	.cores = 8, .core_shift = 8,
 	.small_cores = 0x0f,
 	.fb_base = 0x9C000000,
-	.darwin_first = 23354368ULL, .darwin_last = 31218682ULL,
-	.darwin_unique = { 0x10301a5a, 0x308c, 0x494f, { 0x9f, 0xf1, 0xd7, 0xb0, 0x6a, 0x1c, 0x0f, 0x78 } },
+	.darwin_first = 7681280ULL, .darwin_last = 15545594ULL,
+	.darwin_unique = { 0x9d6c1a4b, 0x7e32, 0x4bf1, { 0xb0, 0x2e, 0x8d, 0x54, 0x6f, 0x11, 0xa3, 0x9f } },
 };
 
 static const struct platform *const platforms[] = {
