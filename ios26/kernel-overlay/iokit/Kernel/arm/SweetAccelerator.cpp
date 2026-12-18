@@ -956,6 +956,14 @@ SweetAcceleratorUserClient::v2Method(uint32_t method, const void *in, uint32_t i
 		rp->ubwc_swizzle = 0x6;
 		rp->macrotile_mode = z3q_gpu_board() ? 1 : 0;
 		rp->ubwc_version = z3q_gpu_board() ? 4 : 3;
+		/* r8q experiments: sweetubwc=0 / sweetmtile=0 disable UBWC/macrotiling in
+		 * the config Turnip sees (the linear CPU copy to the panel cannot decode
+		 * UBWC content). Defaults keep the hardware values. */
+		uint32_t ubwc = 1, mtile = 1;
+		PE_parse_boot_argn("sweetubwc", &ubwc, sizeof(ubwc));
+		PE_parse_boot_argn("sweetmtile", &mtile, sizeof(mtile));
+		if (!ubwc) rp->ubwc_version = 0;
+		if (!mtile) rp->macrotile_mode = 0;
 		rp->flags = NativeAdrenoDeviceClientIova;
 		return kIOReturnSuccess;
 	}
