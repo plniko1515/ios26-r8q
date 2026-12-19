@@ -39,7 +39,7 @@
     "bsd/dev/sweet_diag.c": "afa410d7329f6aa0df75249171bf520e7f5e53a7712e0ba2c22765475ddd2cce",
     "bsd/dev/sweet_files.c": "a31f5b21f4f121afd36883255c985b7adcd8fb8b0d19e728fa32d1af91592dfd",
     "bsd/dev/sweet_fts.c": "c061baebe55b5621826a31a2e48ce33b61b354e6e6ad8bb3dcb628b3b3d772b6",
-    "bsd/dev/sweet_gpu.c": "2f59d389d67320a466fd5715f90fb7a9866b68f9d99701b52d628a02355aa3aa",
+    "bsd/dev/sweet_gpu.c": "8365a2ef8dc451b066630026b24498aa026b2b9d442c011ab905054a963207c5",
     "bsd/dev/sweet_keys.c": "4ccb3044b8ba434071e943836e8db9bc9209b52a4547e4b12a6f2ad7cf065583",
     "bsd/dev/sweet_pmem.c": "23585714d7d6aaf9bbe43a04b22695d9392d737b08729bbd4042febe94978ea8",
     "bsd/dev/sweet_poke.c": "28d71a670083584a008c3c2e4b649a92b97c9e8a1094502f8d73ea550299e342",

@@ -1521,18 +1521,16 @@ sweet_gpu_diag_snapshot(struct sweet_diag_gpu *out)
 	lck_mtx_unlock(&sweet_gpu_lock);
 }
 
-/* ---- diagnostic: process/thread state dump (boot-arg z3q_procdump=1) ---- */
+/* ---- diagnostic: process state dump (boot-arg z3q_procdump=1) ---- */
 
 #include <sys/proc.h>
 #include <sys/proc_internal.h>
-#include <kern/task.h>
-#include <kern/thread.h>
 
 static void
 sweet_procdump_thread(void *arg __unused, wait_result_t wr __unused)
 {
 	for (;;) {
-		IOLog("SWEET PROC: ---- dump ----\n");
+		printf("SWEET PROC: ---- dump ----\n");
 		proc_list_lock();
 		struct proc *p = (struct proc *)allproc.lh_first;
 		int n = 0;
@@ -1541,25 +1539,8 @@ sweet_procdump_thread(void *arg __unused, wait_result_t wr __unused)
 				continue;
 			}
 			n++;
-			char name[2 * MAXCOMLEN] = { 0 };
-			proc_name(p->p_pid, name, sizeof(name) - 1);
-			task_t task = p->task;
-			uint32_t nthr = 0;
-			char thrbuf[200] = { 0 };
-			size_t off = 0;
-			if (task != TASK_NULL) {
-				thread_t t;
-				queue_iterate(&task->threads, t, thread_t, task_threads) {
-					nthr++;
-					if (off < sizeof(thrbuf) - 40) {
-						off += snprintf(thrbuf + off, sizeof(thrbuf) - off,
-						    " [%d %s %p]", (int)t->state,
-						    t->state == TH_RUN ? "R" : "W", t->wait_event);
-					}
-				}
-			}
-			IOLog("SWEET PROC: %d %s stat %d thr %u%s\n",
-			    p->p_pid, name, p->p_stat, nthr, thrbuf);
+			printf("SWEET PROC: %d %s stat %d ppid %d flag %x\n",
+			    p->p_pid, p->p_name, p->p_stat, p->p_ppid, p->p_flag);
 		}
 		proc_list_unlock();
 		delay(30000000);	/* 30 s */
