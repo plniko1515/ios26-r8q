@@ -239,7 +239,10 @@ static bool listed(void)
 				setenv("METAL2VULKAN_LOG_PIPELINES", "1", 0);
 		}
 		/* Default Adreno 640 GMEM tiling autotune with concurrent binning off (AdrenoMetal@461a8421); overridable via mtl2-env or mtl2-tu-debug */
-		setenv("TU_DEBUG", "nocb", 0);
+		/* r8q: force sysmem rendering: GMEM bins produced repeating horizontal
+		 * bands in the CPU-copied panel surface (period = gmem_bytes / pitch).
+		 * The /var/local config is not reliably readable from sandboxed clients. */
+		setenv("TU_DEBUG", "sysmem,nocb", 1);
 		/* debugging: Turnip options for this process from /var/local/mtl2-tu-debug (TU_DEBUG), its log to /var/local/turnip-<proc>.log */
 		{
 			char opts[128] = { 0 };
