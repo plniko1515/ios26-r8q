@@ -34,7 +34,7 @@ jobs:
       - name: Root filesystem (iOS 16.5 extraction + root image)
         run: |
           set -euo pipefail
-          SKIP="setup xnu deps uefi firmware kernel loader boot" bash common/bootstrap.sh r8q 2>&1 | tee out-rootfs.log
+          SKIP="setup xnu deps uefi firmware kernel loader boot" chmod +x common/*.sh *.sh xnu/*.sh xnu-deps/*.sh uefi/*.sh ios165/*.sh userland/*.sh xnuloader/*.sh tools/*.sh 2>/dev/null || true; bash common/bootstrap.sh r8q 2>&1 | tee out-rootfs.log
 
       - name: Collect
         if: always()
