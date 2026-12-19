@@ -34,7 +34,7 @@ jobs:
       - name: iOS 16.5 from Apple's IPSW + userland images
         run: |
           set -euo pipefail
-          SKIP="setup xnu deps uefi firmware kernel loader boot" common/bootstrap.sh r8q 2>&1 | tee out-userland.log
+          SKIP="setup xnu deps uefi firmware kernel loader boot" bash common/bootstrap.sh r8q 2>&1 | tee out-userland.log
 
       - name: Collect
         if: always()

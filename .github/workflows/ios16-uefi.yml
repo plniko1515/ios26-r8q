@@ -27,7 +27,7 @@ jobs:
       - name: UEFI (Mu-Silicium r8q)
         run: |
           set -euo pipefail
-          SKIP="setup ios xnu deps firmware kernel loader images boot" common/bootstrap.sh r8q 2>&1 | tee out-uefi.log
+          SKIP="setup ios xnu deps firmware kernel loader images boot" bash common/bootstrap.sh r8q 2>&1 | tee out-uefi.log
 
       - name: Collect
         if: always()
