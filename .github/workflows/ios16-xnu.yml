@@ -11,17 +11,26 @@ permissions:
   actions: read
   contents: read
 
+env:
+  MACOS_VERSION: "15"
+
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 300
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
-      - name: Theos + SDK + tools
+      - name: Make scripts executable
+        run: chmod +x common/*.sh *.sh xnu/*.sh xnu-deps/*.sh uefi/*.sh ios165/*.sh userland/*.sh xnuloader/*.sh tools/*.sh 2>/dev/null || true
+
+      - name: Deps (brew, theos + iPhoneOS SDK)
         run: |
           set -euo pipefail
-          brew install llvm dtc cmake ninja || true
+          for pkg in jq gum bash cmake ninja dtc llvm; do
+            command -v "$pkg" >/dev/null 2>&1 || brew install "$pkg" || true
+          done
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
           [ -d "$HOME/theos" ] || git clone --depth 1 --recursive https://github.com/theos/theos.git "$HOME/theos"
           mkdir -p "$HOME/theos/sdks"
           if [ ! -d "$HOME/theos/sdks/iPhoneOS16.5.sdk" ]; then
@@ -29,24 +38,58 @@ jobs:
             cp -a /tmp/theos-sdks/iPhoneOS16.5.sdk "$HOME/theos/sdks/"
           fi
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          sw_vers
+          XC=$(ls -d /Applications/Xcode_15*.app 2>/dev/null | sort -V | tail -1 || true)
+          [ -n "$XC" ] || XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
 
-      - name: Kernel (xnu + deps + build)
+      - name: Fetch XNU sources
         run: |
           set -euo pipefail
-          SKIP="setup ios uefi firmware loader images boot" chmod +x common/*.sh *.sh xnu/*.sh xnu-deps/*.sh uefi/*.sh ios165/*.sh userland/*.sh xnuloader/*.sh tools/*.sh 2>/dev/null || true; bash common/bootstrap.sh r8q 2>&1 | tee out-xnu.log
+          . common/lib.sh; load_device r8q
+          bash xnu/apply.sh 2>&1 | tee out-xnu-fetch.log
+
+      - name: Deps (kernel build dependencies and SDK)
+        run: |
+          set -euo pipefail
+          . common/lib.sh; load_device r8q
+          bash xnu-deps/setup.sh 2>&1 | tee out-xnu-deps.log
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          . common/lib.sh; load_device r8q
+          mkdir -p out
+          touch out/.kernel-start
+          ./xnu-build.sh -j"$(sysctl -n hw.ncpu)" -k > out/kernel-build.log 2>&1 || true
+          K=$(ls xnu-src/xnu-*/BUILD/obj/*/mach.development.* 2>/dev/null | grep -v dSYM | head -1 || true)
+          if [ -n "$K" ] && [ "$K" -nt out/.kernel-start ] && ! grep -q "error:" out/kernel-build.log; then
+            echo "build: kernel $K ($(stat -f %z "$K") bytes)"
+          else
+            echo "kernel build failed"; tail -60 out/kernel-build.log; exit 1
+          fi
 
       - name: Collect
         if: always()
         run: |
-          mkdir -p artifacts
-          cp xnu-src/xnu-*/BUILD/obj/*/mach.development.* artifacts/ 2>/dev/null || true
-          cp out-xnu.log artifacts/ 2>/dev/null || true
-          ls -la artifacts
+          mkdir -p out out-debug
+          for f in xnu-src/xnu-*/BUILD/obj/*/mach.development.*; do
+            [ -e "$f" ] || continue
+            b=$(basename "$f")
+            case "$b" in
+              *.dSYM|*.link|*.unstripped) cp -R "$f" "out-debug/$b" ;;
+              *) [ -f "$f" ] && cp "$f" "out/$b" ;;
+            esac
+          done
+          (cd out && shasum -a 256 mach.* > SHA256SUMS) 2>/dev/null || true
+          cp out-xnu-fetch.log out-xnu-deps.log out/kernel-build.log out/ 2>/dev/null || true
+          ls -la out
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: r8q-ios16-xnu
-          path: artifacts
+          name: r8q-ios16-kernel
+          path: out/
           if-no-files-found: warn
