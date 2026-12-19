@@ -163,8 +163,20 @@ jobs:
           # Both abort in a loop without a Secure Enclave and keep the boot UI
           # from finishing (r8q logs: 'Too many corpses being created').
           for j in com.apple.dasd com.apple.mobileactivationd; do
-            p="$ROOTVOL/System/Library/LaunchDaemons/$j.plist"
-            if sudo test -f "$p"; then sudo mv "$p" "$p.disabled"; echo "disabled $j"; fi
+            sudo find "$ROOTVOL/System/Library" "$ROOTVOL/private/var" -name "$j.plist" 2>/dev/null | while read -r p; do
+              sudo mv "$p" "$p.disabled"; echo "disabled $p"
+            done
+          done
+          # SpringBoard/backboardd stderr+stdout to the kernel console (SWEETLOG):
+          # their messages become visible in the pulled log instead of guessing.
+          for j in com.apple.SpringBoard com.apple.backboardd; do
+            p=$(sudo find "$ROOTVOL/System/Library/LaunchDaemons" -name "$j.plist" | head -1)
+            [ -n "$p" ] || { echo "no plist for $j"; continue; }
+            sudo /usr/libexec/PlistBuddy -c "Add :StandardOutPath string /dev/console" "$p" 2>/dev/null || \
+              sudo /usr/libexec/PlistBuddy -c "Set :StandardOutPath /dev/console" "$p"
+            sudo /usr/libexec/PlistBuddy -c "Add :StandardErrorPath string /dev/console" "$p" 2>/dev/null || \
+              sudo /usr/libexec/PlistBuddy -c "Set :StandardErrorPath /dev/console" "$p"
+            echo "console logging for $j ($p)"
           done
 
       - name: Install HotMetal2 bundle + profiles
