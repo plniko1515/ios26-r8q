@@ -1,0 +1,51 @@
+name: ios16-rootfs
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios16-rootfs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Theos + SDK + tools
+        run: |
+          set -euo pipefail
+          brew install llvm dtc cmake ninja || true
+          [ -d "$HOME/theos" ] || git clone --depth 1 --recursive https://github.com/theos/theos.git "$HOME/theos"
+          mkdir -p "$HOME/theos/sdks"
+          if [ ! -d "$HOME/theos/sdks/iPhoneOS16.5.sdk" ]; then
+            git clone --depth 1 https://github.com/theos/sdks.git /tmp/theos-sdks
+            cp -a /tmp/theos-sdks/iPhoneOS16.5.sdk "$HOME/theos/sdks/"
+          fi
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: Root filesystem (iOS 16.5 extraction + root image)
+        run: |
+          set -euo pipefail
+          SKIP="setup xnu deps uefi firmware kernel loader boot" common/bootstrap.sh r8q 2>&1 | tee out-rootfs.log
+
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p artifacts
+          cp -a out artifacts/ 2>/dev/null || true
+          cp out-rootfs.log artifacts/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r8q-ios16-rootfs
+          path: artifacts
+          if-no-files-found: warn

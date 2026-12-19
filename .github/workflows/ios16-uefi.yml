@@ -1,0 +1,44 @@
+name: ios16-uefi
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios16-uefi-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          set -euo pipefail
+          brew install llvm dtc cmake ninja python3 || true
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: UEFI (Mu-Silicium r8q)
+        run: |
+          set -euo pipefail
+          SKIP="setup ios xnu deps firmware kernel loader images boot" common/bootstrap.sh r8q 2>&1 | tee out-uefi.log
+
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p artifacts
+          find Mu-Silicium -name '*.fd' -exec cp {} artifacts/ \; 2>/dev/null || true
+          cp out-uefi.log artifacts/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r8q-ios16-uefi
+          path: artifacts
+          if-no-files-found: warn
