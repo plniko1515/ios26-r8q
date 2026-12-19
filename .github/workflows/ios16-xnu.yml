@@ -38,6 +38,20 @@ jobs:
             cp -a /tmp/theos-sdks/iPhoneOS16.5.sdk "$HOME/theos/sdks/"
           fi
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          # Linux-isms of the iOS 16 build scripts on a macOS runner:
+          echo "JOBS=$(sysctl -n hw.ncpu)" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/bin"
+          printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > "$HOME/bin/nproc"
+          chmod +x "$HOME/bin/nproc"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          # xnu-deps expects theos' Linux cctools; give it the macOS ones instead.
+          CT="$HOME/theos/toolchain/linux/iphone/bin"
+          mkdir -p "$CT"
+          for t in ld ar nm strip lipo ranlib otool install_name_tool; do
+            real=$(xcrun -find "$t" 2>/dev/null || command -v "$t" 2>/dev/null || true)
+            [ -n "$real" ] && ln -sf "$real" "$CT/$t"
+          done
+          ls -la "$CT" | head
           sw_vers
           XC=$(ls -d /Applications/Xcode_15*.app 2>/dev/null | sort -V | tail -1 || true)
           [ -n "$XC" ] || XC=/Applications/Xcode.app
