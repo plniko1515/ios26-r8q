@@ -262,12 +262,33 @@ static void
 gpu_thread(void *arg __unused, wait_result_t wr __unused)
 {
 	uint64_t t0 = mach_absolute_time(), ns;
-	if (!z3q_gpu_board()) gpu_bus_vote();
+	int rc = 0;
 	lck_mtx_lock(&sweet_gpu_lock);
-	int rc = a6_power_up(&gpu);
-	if (!rc) {
-		a6_unmap_high(&gpu);
-		gpu_ready = true;
+	if (z3q_gpu_board()) {
+		/* The A650 is already up via z3q_adreno.c. Running the A640 bring-up
+		 * here reprograms the same registers with the wrong GMEM/UBWC values,
+		 * which produced the repeating horizontal bands. Keep a6_init_state's
+		 * page tables and pool for SweetAccelerator's BO mapping and only
+		 * publish readiness. z3q_legacy_gpu=1 restores the old behaviour. */
+		uint32_t legacy = 0;
+		PE_parse_boot_argn("z3q_legacy_gpu", &legacy, sizeof(legacy));
+		if (legacy) {
+			rc = a6_power_up(&gpu);
+			if (!rc) {
+				a6_unmap_high(&gpu);
+				gpu_ready = true;
+			}
+		} else {
+			gpu_ready = true;
+			a6_log("z3q: A650 native, legacy A640 power-up skipped\n");
+		}
+	} else {
+		gpu_bus_vote();
+		rc = a6_power_up(&gpu);
+		if (!rc) {
+			a6_unmap_high(&gpu);
+			gpu_ready = true;
+		}
 	}
 	lck_mtx_unlock(&sweet_gpu_lock);
 	absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
