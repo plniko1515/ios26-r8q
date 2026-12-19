@@ -308,6 +308,8 @@ sweet_gpu_init(void)
 	gpu_enabled_arg = (on != 0);
 	/* The shared GPU pool feeds Turnip/Metal (SweetAccelerator) whether or not
 	 * the legacy A640 driver below is enabled: configure it first. */
+	extern void sweet_procdump_start(void);
+	sweet_procdump_start();
 	if (z3q_gpu_board() && !z3q_gpool_setup()) {
 		a6_log("z3q: no valid loader-reserved GPU pool; GPU API disabled\n");
 		return;
@@ -1518,4 +1520,62 @@ sweet_gpu_diag_snapshot(struct sweet_diag_gpu *out)
 	}
 	lck_mtx_unlock(&sweet_gpu_lock);
 }
+
+/* ---- diagnostic: process/thread state dump (boot-arg z3q_procdump=1) ---- */
+
+#include <sys/proc.h>
+#include <sys/proc_internal.h>
+#include <kern/task.h>
+#include <kern/thread.h>
+
+static void
+sweet_procdump_thread(void *arg __unused, wait_result_t wr __unused)
+{
+	for (;;) {
+		IOLog("SWEET PROC: ---- dump ----\n");
+		proc_list_lock();
+		struct proc *p = (struct proc *)allproc.lh_first;
+		int n = 0;
+		for (; p != NULL && n < 300; p = p->p_list.le_next) {
+			if (p->p_stat == 0) {
+				continue;
+			}
+			n++;
+			char name[2 * MAXCOMLEN] = { 0 };
+			proc_name(p->p_pid, name, sizeof(name) - 1);
+			task_t task = p->task;
+			uint32_t nthr = 0;
+			char thrbuf[200] = { 0 };
+			size_t off = 0;
+			if (task != TASK_NULL) {
+				thread_t t;
+				queue_iterate(&task->threads, t, thread_t, task_threads) {
+					nthr++;
+					if (off < sizeof(thrbuf) - 40) {
+						off += snprintf(thrbuf + off, sizeof(thrbuf) - off,
+						    " [%d %s %p]", (int)t->state,
+						    t->state == TH_RUN ? "R" : "W", t->wait_event);
+					}
+				}
+			}
+			IOLog("SWEET PROC: %d %s stat %d thr %u%s\n",
+			    p->p_pid, name, p->p_stat, nthr, thrbuf);
+		}
+		proc_list_unlock();
+		delay(30000000);	/* 30 s */
+	}
+}
+
+void
+sweet_procdump_start(void)
+{
+	uint32_t on = 0;
+	PE_parse_boot_argn("z3q_procdump", &on, sizeof(on));
+	thread_t thread;
+	if (on && kernel_thread_start(sweet_procdump_thread, NULL, &thread) == KERN_SUCCESS) {
+		thread_deallocate(thread);
+		a6_log("procdump thread started\n");
+	}
+}
+
 #endif /* ARM64_BOARD_CONFIG_SWEET */
