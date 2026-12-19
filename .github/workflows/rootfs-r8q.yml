@@ -156,8 +156,15 @@ jobs:
           sudo python3 hot/tools/de-pac-arm64e.py --root "$ROOTVOL"
           # mobileactivationd crashes without SEP; the launchd cache keeps starting it
           # even when its plist is renamed, so remove it from the tweaks' skip list.
-          sed -i "s/'com.apple.sirittsd',/'com.apple.sirittsd',\n    'com.apple.mobileactivationd',/" hot/tools/sweet-root-tweaks.py
-          grep -n mobileactivationd hot/tools/sweet-root-tweaks.py | head -3
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("hot/tools/sweet-root-tweaks.py")
+          s = p.read_text()
+          if "com.apple.mobileactivationd" not in s:
+              s = s.replace("'com.apple.sirittsd',", "'com.apple.sirittsd',\n    'com.apple.mobileactivationd',", 1)
+              p.write_text(s)
+          print("mobileactivationd in skip labels:", "com.apple.mobileactivationd" in p.read_text())
+          PY
           sudo python3 hot/tools/sweet-root-tweaks.py "$ROOTVOL"
 
       - name: Stop the SEP-less crash loops (dasd, mobileactivationd)
