@@ -6018,25 +6018,6 @@ execve(proc_t p, struct execve_args *uap, int32_t *retval)
 	struct __mac_execve_args muap;
 	int err;
 
-	/* r8q: no SEP -> mobileactivationd aborts forever from the launchd cache.
-	 * z3q_skip_activation=1 hides the binary so launchd stops respawning it. */
-	uint32_t skipact = 0;
-	PE_parse_boot_argn("z3q_skip_activation", &skipact, sizeof(skipact));
-	if (skipact && uap->fname != USER_ADDR_NULL) {
-		char pbuf[128] = { 0 };
-		size_t plen = 0;
-		static const char needle[] = "mobileactivationd";
-		if (copyinstr(uap->fname, pbuf, sizeof(pbuf) - 1, &plen) == 0) {
-			int hit = 0;
-			for (size_t i = 0; i + sizeof(needle) - 1 <= plen; i++) {
-				int j = 0;
-				while (j < (int)sizeof(needle) - 1 && pbuf[i + j] == needle[j]) j++;
-				if (j == (int)sizeof(needle) - 1) { hit = 1; break; }
-			}
-			if (hit) return ENOENT;
-		}
-	}
-
 	memoryshot(DBG_VM_EXECVE, DBG_FUNC_NONE);
 
 	muap.fname = uap->fname;
@@ -8982,6 +8963,23 @@ process_signature(proc_t p, struct image_params *imgp)
 				goto done;
 			}
 #if defined(ARM64_BOARD_CONFIG_SWEET)
+			/* r8q: no SEP -> mobileactivationd aborts forever from the launchd
+			 * cache; this is the posix_spawn path launchd actually uses. */
+			uint32_t skipact = 0;
+			PE_parse_boot_argn("z3q_skip_activation", &skipact, sizeof(skipact));
+			if (skipact && p->p_name[0] != '\0') {
+				static const char needle[] = "mobileactivationd";
+				int hit = 0;
+				for (size_t i = 0; p->p_name[i] != '\0'; i++) {
+					int j = 0;
+					while (j < (int)sizeof(needle) - 1 && p->p_name[i + j] == needle[j]) j++;
+					if (j == (int)sizeof(needle) - 1) { hit = 1; break; }
+				}
+				if (hit) {
+					error = ENOENT;
+					goto done;
+				}
+			}
 			/* SWEET runs every iOS binary this way: one short line per exec. */
 			printf("exec %s\n", p->p_name);
 #else
