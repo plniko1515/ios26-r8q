@@ -82,6 +82,7 @@
 #include <machine/cpu_capabilities.h>
 
 #include <sys/cdefs.h>
+#include <string.h>
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/filedesc.h>
