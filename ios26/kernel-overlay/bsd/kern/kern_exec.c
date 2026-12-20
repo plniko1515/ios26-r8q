@@ -6018,6 +6018,19 @@ execve(proc_t p, struct execve_args *uap, int32_t *retval)
 	struct __mac_execve_args muap;
 	int err;
 
+	/* r8q: no SEP -> mobileactivationd aborts forever from the launchd cache.
+	 * z3q_skip_activation=1 hides the binary so launchd stops respawning it. */
+	uint32_t skipact = 0;
+	PE_parse_boot_argn("z3q_skip_activation", &skipact, sizeof(skipact));
+	if (skipact && uap->fname != USER_ADDR_NULL) {
+		char pbuf[128] = { 0 };
+		size_t plen = 0;
+		if (copyinstr(uap->fname, pbuf, sizeof(pbuf) - 1, &plen) == 0 &&
+		    strstr(pbuf, "mobileactivationd") != NULL) {
+			return ENOENT;
+		}
+	}
+
 	memoryshot(DBG_VM_EXECVE, DBG_FUNC_NONE);
 
 	muap.fname = uap->fname;
