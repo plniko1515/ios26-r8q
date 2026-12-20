@@ -82,7 +82,6 @@
 #include <machine/cpu_capabilities.h>
 
 #include <sys/cdefs.h>
-#include <string.h>
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/filedesc.h>
@@ -6026,9 +6025,15 @@ execve(proc_t p, struct execve_args *uap, int32_t *retval)
 	if (skipact && uap->fname != USER_ADDR_NULL) {
 		char pbuf[128] = { 0 };
 		size_t plen = 0;
-		if (copyinstr(uap->fname, pbuf, sizeof(pbuf) - 1, &plen) == 0 &&
-		    strstr(pbuf, "mobileactivationd") != NULL) {
-			return ENOENT;
+		static const char needle[] = "mobileactivationd";
+		if (copyinstr(uap->fname, pbuf, sizeof(pbuf) - 1, &plen) == 0) {
+			int hit = 0;
+			for (size_t i = 0; i + sizeof(needle) - 1 <= plen; i++) {
+				int j = 0;
+				while (j < (int)sizeof(needle) - 1 && pbuf[i + j] == needle[j]) j++;
+				if (j == (int)sizeof(needle) - 1) { hit = 1; break; }
+			}
+			if (hit) return ENOENT;
 		}
 	}
 
