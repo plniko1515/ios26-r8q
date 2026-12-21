@@ -156,55 +156,6 @@ jobs:
           echo "ROOTVOL=[$ROOTVOL] contents=[$(cat /tmp/rootvol.txt 2>/dev/null)]"
           ls -ld "$ROOTVOL/System/Library/xpc"
           sudo python3 hot/tools/de-pac-arm64e.py --root "$ROOTVOL"
-          # mobileactivationd crashes without SEP; the launchd cache keeps starting it
-          # even when its plist is renamed, so remove it from the tweaks' skip list.
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("hot/tools/sweet-root-tweaks.py")
-          s = p.read_text()
-          if "com.apple.mobileactivationd" not in s:
-              s = s.replace("'com.apple.sirittsd',", "'com.apple.sirittsd',\n    'com.apple.mobileactivationd',", 1)
-              p.write_text(s)
-          print("mobileactivationd in skip labels:", "com.apple.mobileactivationd" in p.read_text())
-          PY
-          sudo python3 hot/tools/sweet-root-tweaks.py "$ROOTVOL"
-
-      - name: Stop the SEP-less crash loops (dasd, mobileactivationd)
-        run: |
-          set -euo pipefail
-          ROOTVOL=$(cat /tmp/rootvol.txt)
-          # Both abort in a loop without a Secure Enclave and keep the boot UI
-          # from finishing (r8q logs: 'Too many corpses being created').
-          for j in com.apple.dasd com.apple.mobileactivationd; do
-            sudo find "$ROOTVOL/System/Library" "$ROOTVOL/private/var" -name "$j.plist" 2>/dev/null | while read -r p; do
-              sudo mv "$p" "$p.disabled"; echo "disabled $p"
-            done
-          done
-          # Patch the central launchd.plist (what launchd actually reads with
-          # launchd_unsecure_cache=1), like herolte/tools/patch-launchd-plist.py:
-          # _PanicOnCrash is disabled and os_log/NSLog are mirrored to stderr.
-          sudo env ROOTVOL="$ROOTVOL" python3 - <<'PY'
-          from pathlib import Path
-          import plistlib, os
-          root = os.environ['ROOTVOL']
-          p = Path(root) / 'System/Library/xpc/launchd.plist'
-          pl = plistlib.loads(p.read_bytes())
-          labels = {'com.apple.SpringBoard', 'com.apple.backboardd',
-                    'com.apple.mobileactivationd', 'com.apple.dasd'}
-          env = {'OS_ACTIVITY_DT_MODE': 'YES', 'CFLOG_FORCE_STDERR': '1'}
-          found = set()
-          for job in pl['LaunchDaemons'].values():
-              if '_PanicOnCrash' in job:
-                  job['_PanicOnCrasX'] = job.pop('_PanicOnCrash')
-              if job.get('Label') in labels:
-                  job['StandardOutPath'] = '/dev/console'
-                  job['StandardErrorPath'] = '/dev/console'
-                  job.setdefault('EnvironmentVariables', {}).update(env)
-                  found.add(job['Label'])
-          p.write_bytes(plistlib.dumps(pl, fmt=plistlib.FMT_BINARY))
-          print('console logging in launchd.plist:', sorted(found))
-          PY
-
       - name: Install HotMetal2 bundle + profiles
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
