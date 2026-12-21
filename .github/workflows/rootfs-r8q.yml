@@ -156,6 +156,50 @@ jobs:
           echo "ROOTVOL=[$ROOTVOL] contents=[$(cat /tmp/rootvol.txt 2>/dev/null)]"
           ls -ld "$ROOTVOL/System/Library/xpc"
           sudo python3 hot/tools/de-pac-arm64e.py --root "$ROOTVOL"
+      - name: Mirror SpringBoard/backboardd logs to console (diagnostics only)
+        run: |
+          set -euo pipefail
+          ROOTVOL=/Volumes/iOSRoot
+          sudo env ROOTVOL="$ROOTVOL" python3 - <<'PY2'
+          from pathlib import Path
+          import plistlib, os
+          p = Path(os.environ['ROOTVOL']) / 'System/Library/xpc/launchd.plist'
+          pl = plistlib.loads(p.read_bytes())
+          labels = {'com.apple.SpringBoard', 'com.apple.backboardd'}
+          env = {'OS_ACTIVITY_DT_MODE': 'YES', 'CFLOG_FORCE_STDERR': '1'}
+          found = set()
+          for job in pl['LaunchDaemons'].values():
+              if job.get('Label') in labels:
+                  job['StandardOutPath'] = '/dev/console'
+                  job['StandardErrorPath'] = '/dev/console'
+                  job.setdefault('EnvironmentVariables', {}).update(env)
+                  found.add(job['Label'])
+          p.write_bytes(plistlib.dumps(pl, fmt=plistlib.FMT_BINARY))
+          print('console logging:', sorted(found))
+          PY2
+
+      - name: Mirror SpringBoard/backboardd logs to console (diagnostics only)
+        run: |
+          set -euo pipefail
+          ROOTVOL=/Volumes/iOSRoot
+          sudo env ROOTVOL="$ROOTVOL" python3 - <<'PY2'
+          from pathlib import Path
+          import plistlib, os
+          p = Path(os.environ['ROOTVOL']) / 'System/Library/xpc/launchd.plist'
+          pl = plistlib.loads(p.read_bytes())
+          labels = {'com.apple.SpringBoard', 'com.apple.backboardd'}
+          env = {'OS_ACTIVITY_DT_MODE': 'YES', 'CFLOG_FORCE_STDERR': '1'}
+          found = set()
+          for job in pl['LaunchDaemons'].values():
+              if job.get('Label') in labels:
+                  job['StandardOutPath'] = '/dev/console'
+                  job['StandardErrorPath'] = '/dev/console'
+                  job.setdefault('EnvironmentVariables', {}).update(env)
+                  found.add(job['Label'])
+          p.write_bytes(plistlib.dumps(pl, fmt=plistlib.FMT_BINARY))
+          print('console logging:', sorted(found))
+          PY2
+
       - name: Install HotMetal2 bundle + profiles
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
